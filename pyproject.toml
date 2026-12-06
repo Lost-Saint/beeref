@@ -12,9 +12,9 @@ include = ["beeref*"]
 name = "BeeRef"
 version = "0.3.4-dev"
 description = "A simple reference image viewer"
-readme = "README.rst"
-license = "GPL-3.0-or-later"
-license-files = ["LICENSE"]
+readme = "README.md"
+license = "LicenseRef-GLWTS"
+license-files = ["LICENSE.md"]
 authors = [
     { name = "Rebecca Breu", email = "rebecca@rbreu.de" },
 ]
@@ -34,7 +34,7 @@ beeref = "beeref.__main__:main"
 Homepage = "https://beeref.org/"
 Repository = "https://github.com/rbreu/beeref"
 Issues = "https://github.com/rbreu/beeref/issues"
-Changelog = "https://github.com/rbreu/beeref/blob/main/CHANGELOG.rst"
+Changelog = "https://github.com/rbreu/beeref/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 test = [
