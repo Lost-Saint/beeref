@@ -66,7 +66,10 @@ def get_file_extension_from_format(formatstr: str) -> str:
     e.g. 'JPEG (*.jpg *.jpeg)' yields 'jpg'.
     """
 
-    extensions = re.match(r".* \((.*)\)", formatstr).groups()[0]
+    match = re.match(r".* \((.*)\)", formatstr)
+    if match is None:
+        raise ValueError("Invalid file dialog format")
+    extensions = match.groups()[0]
     ext = extensions.split()[0]
     return ext.removeprefix("*.")
 

@@ -42,7 +42,7 @@ class InsertItems(QtGui.QUndoCommand):
         for item in self.items:
             self.scene.removeItem(item)
         if self.position is not None:
-            for item, pos in zip(self.items, self.old_positions):
+            for item, pos in zip(self.items, self.old_positions, strict=True):
                 item.setPos(pos)
 
 
@@ -154,12 +154,12 @@ class NormalizeItems(QtGui.QUndoCommand):
 
     def redo(self):
         self.old_scale_factors = []
-        for item, factor in zip(self.items, self.scale_factors):
+        for item, factor in zip(self.items, self.scale_factors, strict=True):
             self.old_scale_factors.append(item.scale())
             item.setScale(item.scale() * factor, item.center)
 
     def undo(self):
-        for item, factor in zip(self.items, self.old_scale_factors):
+        for item, factor in zip(self.items, self.old_scale_factors, strict=True):
             item.setScale(factor, item.center)
 
 
@@ -192,7 +192,7 @@ class ResetScale(QtGui.QUndoCommand):
             item.setScale(1, anchor=item.center)
 
     def undo(self):
-        for item, scale_factor in zip(self.items, self.old_scale_factors):
+        for item, scale_factor in zip(self.items, self.old_scale_factors, strict=True):
             item.setScale(scale_factor, anchor=item.center)
 
 
@@ -208,7 +208,7 @@ class ResetRotation(QtGui.QUndoCommand):
             item.setRotation(0, anchor=item.center)
 
     def undo(self):
-        for item, rotation in zip(self.items, self.old_rotations):
+        for item, rotation in zip(self.items, self.old_rotations, strict=True):
             item.setRotation(rotation, anchor=item.center)
 
 
@@ -225,7 +225,7 @@ class ResetFlip(QtGui.QUndoCommand):
                 item.do_flip(anchor=item.center)
 
     def undo(self):
-        for item, flip in zip(self.items, self.old_flips):
+        for item, flip in zip(self.items, self.old_flips, strict=True):
             if flip == -1:
                 item.do_flip(anchor=item.center)
 
@@ -242,7 +242,7 @@ class ResetCrop(QtGui.QUndoCommand):
             item.reset_crop()
 
     def undo(self):
-        for item, crop in zip(self.items, self.old_crops):
+        for item, crop in zip(self.items, self.old_crops, strict=True):
             item.crop = crop
 
 
@@ -270,7 +270,7 @@ class ResetTransforms(QtGui.QUndoCommand):
                 item.do_flip(anchor=item.center)
 
     def undo(self):
-        for item, old in zip(self.items, self.old_values):
+        for item, old in zip(self.items, self.old_values, strict=True):
             item.setScale(old["scale"], anchor=item.center)
             item.setRotation(old["rotation"], anchor=item.center)
             if old["flip"] == -1:
@@ -293,14 +293,14 @@ class ArrangeItems(QtGui.QUndoCommand):
 
     def redo(self):
         self.old_positions = []
-        for item, pos in zip(self.items, self.positions):
+        for item, pos in zip(self.items, self.positions, strict=True):
             self.old_positions.append(item.pos())
             orig_topleft = item.mapToScene(QtCore.QPointF(0, 0))
             rect_topleft = self.scene.itemsBoundingRect(items=[item]).topLeft()
             item.setPos(pos + orig_topleft - rect_topleft)
 
     def undo(self):
-        for item, pos in zip(self.items, self.old_positions):
+        for item, pos in zip(self.items, self.old_positions, strict=True):
             item.setPos(pos)
 
 
@@ -353,7 +353,7 @@ class ChangeOpacity(QtGui.QUndoCommand):
             item.setOpacity(self.opacity)
 
     def undo(self):
-        for item, opacity in zip(self.items, self.old_opacities):
+        for item, opacity in zip(self.items, self.old_opacities, strict=True):
             item.setOpacity(opacity)
 
 
@@ -371,5 +371,5 @@ class ToggleGrayscale(QtGui.QUndoCommand):
             item.grayscale = self.grayscale
 
     def undo(self):
-        for item, grayscale in zip(self.items, self.old_grayscales):
+        for item, grayscale in zip(self.items, self.old_grayscales, strict=True):
             item.grayscale = grayscale

@@ -230,10 +230,7 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
 
     def sample_color_at(self, pos: QtCore.QPointF) -> QtGui.QColor | None:
         ipos = self.mapFromScene(pos)
-        if self.grayscale:
-            pm = self._grayscale_pixmap
-        else:
-            pm = self.pixmap()
+        pm = self._grayscale_pixmap if self.grayscale else self.pixmap()
         img = pm.toImage()
 
         color = img.pixelColor(int(ipos.x()), int(ipos.y()))
@@ -352,7 +349,7 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
             for j in range(0, img.height(), step):
                 rgb = img.pixelColor(i, j)
                 rgbtuple = (rgb.red(), rgb.blue(), rgb.green())
-                if 5 < rgb.alpha() and min(rgbtuple) < 250 and max(rgbtuple) > 5:
+                if rgb.alpha() > 5 and min(rgbtuple) < 250 and max(rgbtuple) > 5:
                     # Only consider pixels that aren't close to
                     # transparent, white or black
                     gamut[rgb.hue(), rgb.saturation()] += 1

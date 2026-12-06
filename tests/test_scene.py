@@ -436,7 +436,7 @@ def test_arrange_when_no_items(view):
 
 
 def test_arrange_optimal(view):
-    for i in range(4):
+    for _ in range(4):
         item = BeePixmapItem(QtGui.QImage())
         view.scene.addItem(item)
         item.setSelected(True)
@@ -454,7 +454,7 @@ def test_arrange_optimal(view):
 
 def test_arrange_optimal_with_gap(view, settings):
     settings.setValue("Items/arrange_gap", 6)
-    for i in range(4):
+    for _ in range(4):
         item = BeePixmapItem(QtGui.QImage())
         view.scene.addItem(item)
         item.setSelected(True)
@@ -471,7 +471,7 @@ def test_arrange_optimal_with_gap(view, settings):
 
 
 def test_arrange_optimal_when_rotated(view):
-    for i in range(4):
+    for _ in range(4):
         item = BeePixmapItem(QtGui.QImage())
         view.scene.addItem(item)
         item.setRotation(90)

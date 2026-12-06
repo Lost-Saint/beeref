@@ -1,5 +1,6 @@
 import logging
 from functools import partial
+from typing import ClassVar
 
 from PyQt6 import QtWidgets
 from PyQt6.QtCore import Qt
@@ -11,22 +12,22 @@ logger = logging.getLogger(__name__)
 
 
 class GroupBase(QtWidgets.QGroupBox):
-    TITLE = None
-    HELPTEXT = None
-    KEY = None
+    TITLE: ClassVar[str] = ""
+    HELPTEXT: ClassVar[str | None] = None
+    KEY: ClassVar[str] = ""
 
     def __init__(self):
         super().__init__()
         self.settings = BeeSettings()
         self.update_title()
-        self.layout = QtWidgets.QVBoxLayout()
-        self.setLayout(self.layout)
+        self.group_layout = QtWidgets.QVBoxLayout()
+        self.setLayout(self.group_layout)
         settings_events.restore_defaults.connect(self.on_restore_defaults)
 
         if self.HELPTEXT:
             helptxt = QtWidgets.QLabel(self.HELPTEXT)
             helptxt.setWordWrap(True)
-            self.layout.addWidget(helptxt)
+            self.group_layout.addWidget(helptxt)
 
     def update_title(self):
         title = [self.TITLE]
@@ -54,9 +55,12 @@ class GroupBase(QtWidgets.QGroupBox):
         self.ignore_value_changed = False
         self.update_title()
 
+    def set_value(self, value):
+        raise NotImplementedError
+
 
 class RadioGroup(GroupBase):
-    OPTIONS = None
+    OPTIONS: ClassVar[tuple[tuple[str, str, str], ...]] = ()
 
     def __init__(self):
         super().__init__()
@@ -70,10 +74,10 @@ class RadioGroup(GroupBase):
             btn.toggled.connect(partial(self.on_value_changed, value=value))
             if value == self.settings.valueOrDefault(self.KEY):
                 btn.setChecked(True)
-            self.layout.addWidget(btn)
+            self.group_layout.addWidget(btn)
 
         self.ignore_value_changed = False
-        self.layout.addStretch(100)
+        self.group_layout.addStretch(100)
 
     def set_value(self, value):
         for old_value, btn in self.buttons.items():
@@ -81,8 +85,8 @@ class RadioGroup(GroupBase):
 
 
 class IntegerGroup(GroupBase):
-    MIN = None
-    MAX = None
+    MIN: ClassVar[int] = 0
+    MAX: ClassVar[int] = 0
 
     def __init__(self):
         super().__init__()
@@ -90,8 +94,8 @@ class IntegerGroup(GroupBase):
         self.input.setRange(self.MIN, self.MAX)
         self.set_value(self.settings.valueOrDefault(self.KEY))
         self.input.valueChanged.connect(self.on_value_changed)
-        self.layout.addWidget(self.input)
-        self.layout.addStretch(100)
+        self.group_layout.addWidget(self.input)
+        self.group_layout.addStretch(100)
         self.ignore_value_changed = False
 
     def set_value(self, value):
@@ -99,15 +103,15 @@ class IntegerGroup(GroupBase):
 
 
 class SingleCheckboxGroup(GroupBase):
-    LABEL = None
+    LABEL: ClassVar[str] = ""
 
     def __init__(self):
         super().__init__()
         self.input = QtWidgets.QCheckBox(self.LABEL)
         self.set_value(self.settings.valueOrDefault(self.KEY))
         self.input.checkStateChanged.connect(self.on_value_changed)
-        self.layout.addWidget(self.input)
-        self.layout.addStretch(100)
+        self.group_layout.addWidget(self.input)
+        self.group_layout.addStretch(100)
         self.ignore_value_changed = False
 
     def set_value(self, value):

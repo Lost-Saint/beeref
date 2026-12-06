@@ -10,6 +10,7 @@
 
 
 import argparse
+import contextlib
 import glob
 import json
 import logging
@@ -82,10 +83,8 @@ url = (
 download_file(url, filename="python.appimage")
 
 
-try:
+with contextlib.suppress(FileNotFoundError):
     shutil.rmtree("squashfs-root")
-except FileNotFoundError:
-    pass
 run_command("./python.appimage", "--appimage-extract", capture_output=True)
 
 run_command(
@@ -109,7 +108,7 @@ if not args.skip_apt:
 logger.info("Copying .so files to appimage...")
 
 existing_files = []
-for root, subdirs, files in os.walk("squashfs-root"):
+for _, _, files in os.walk("squashfs-root"):
     existing_files.extend(files)
 
 for lib in libs:

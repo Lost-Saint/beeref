@@ -17,6 +17,9 @@ def exif_rotated_image(path: str | None = None) -> QtGui.QImage:
     orientation EXIF data.
     """
 
+    if path is None:
+        return QtGui.QImage()
+
     img = QtGui.QImage(path)
     if img.isNull():
         return img
