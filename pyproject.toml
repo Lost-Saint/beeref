@@ -64,3 +64,13 @@ addopts = ["--cov-report=html"]
 
 [tool.coverage.run]
 source = ["beeref"]
+
+[tool.ruff.lint]
+extend-select = [
+    "E",    # pycodestyle
+    "W",    # warnings
+    "I",    # import sorting
+    "UP",   # modern Python syntax
+    "B",    # bugbear
+    "SIM",  # simplify
+]
