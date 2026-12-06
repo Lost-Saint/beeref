@@ -1,6 +1,6 @@
 APPNAME = "BeeRef"
 APPNAME_FULL = f"{APPNAME} Reference Image Viewer"
-VERSION = "0.3.4-dev"
+VERSION = "0.3.4"
 WEBSITE = "https://github.com/rbreu/beeref"
 COPYRIGHT = "Copyright © 2021-2024 Rebecca Breu"
 
