@@ -172,7 +172,7 @@ class AllocationLimitWidget(IntegerGroup):
 class ConfirmCloseUnsavedWidget(SingleCheckboxGroup):
     TITLE = "Confirm when closing an unsaved file:"
     HELPTEXT = (
-        "When about to close an unsaved file, should BeeRef ask for " "confirmation?"
+        "When about to close an unsaved file, should BeeRef ask for confirmation?"
     )
     LABEL = "Confirm when closing"
     KEY = "Save/confirm_close_unsaved"

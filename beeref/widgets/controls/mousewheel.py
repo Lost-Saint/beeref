@@ -14,7 +14,6 @@ logger = logging.getLogger(__name__)
 
 
 class MouseWheelModifiersEditor(MouseControlsEditorBase):
-
     def __init__(self, parent, index):
         self.init_dialog(
             parent,
@@ -40,7 +39,6 @@ class MouseWheelModifiersEditor(MouseControlsEditorBase):
 
 
 class MouseWheelDelegate(QtWidgets.QStyledItemDelegate):
-
     def createEditor(self, parent, option, index):
         widget = QtWidgets.QWidget(parent)
         widget.editor = MouseWheelModifiersEditor(widget, index)
@@ -78,7 +76,6 @@ class MouseWheelModel(MouseControlsModelBase):
 
 
 class MouseWheelProxy(QtCore.QSortFilterProxyModel):
-
     def __init__(self):
         super().__init__()
         self.setSourceModel(MouseWheelModel())
@@ -92,7 +89,6 @@ class MouseWheelProxy(QtCore.QSortFilterProxyModel):
 
 
 class MouseWheelView(QtWidgets.QTableView):
-
     def __init__(self, parent):
         super().__init__(parent)
         self.setMinimumSize(QtCore.QSize(400, 200))

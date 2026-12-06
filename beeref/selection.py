@@ -42,7 +42,6 @@ def with_anchor(func):
 
 
 class BaseItemMixin:
-
     @with_anchor
     def setScale(self, value):
         if value <= 0:
@@ -112,7 +111,7 @@ class BaseItemMixin:
         if self.scene():
             self.scene().cursor_cleared.emit()
 
-    def sample_color_at(self, pos):
+    def sample_color_at(self, pos: QtCore.QPointF) -> QtGui.QColor | None:
         return None
 
 

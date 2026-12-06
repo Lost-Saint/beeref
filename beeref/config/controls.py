@@ -3,9 +3,10 @@
 import logging
 import logging.config
 import os.path
+from collections.abc import Sequence
 from functools import cached_property
 
-from PyQt6 import QtCore
+from PyQt6 import QtCore, QtGui
 from PyQt6.QtCore import Qt
 
 from beeref.config.settings import BeeSettings, settings_events
@@ -44,14 +45,14 @@ class MouseConfigBase:
     def kb_settings(self):
         return KeyboardSettings()
 
-    def get_modifiers(self):
+    def get_modifiers(self) -> list[str]:
         return self.kb_settings.get_list(
             self.SETTINGS_GROUP, f"{self.id}_modifiers", self.modifiers
         )
 
-    def set_modifiers(self, value):
+    def set_modifiers(self, value: Sequence[str]):
         logger.debug(
-            f"Setting {self.SETTINGS_GROUP} modifiers " f'for "{self.id}" to: {value}'
+            f'Setting {self.SETTINGS_GROUP} modifiers for "{self.id}" to: {value}'
         )
         self.kb_settings.set_list(
             self.SETTINGS_GROUP, f"{self.id}_modifiers", value, self.modifiers
@@ -64,14 +65,14 @@ class MouseConfigBase:
 
     def set_inverted(self, value):
         logger.debug(
-            f"Setting {self.SETTINGS_GROUP} inverted " f'for "{self.id}" to: {value}'
+            f'Setting {self.SETTINGS_GROUP} inverted for "{self.id}" to: {value}'
         )
         self.kb_settings.set_value(
             self.SETTINGS_GROUP, f"{self.id}_inverted", value, self.inverted
         )
 
     @classmethod
-    def modifiers_to_qt(cls, modifiers):
+    def modifiers_to_qt(cls, modifiers: Sequence[str]) -> Qt.KeyboardModifier:
         combined = cls.MODIFIER_MAP[modifiers[0]]
         for mod in modifiers[1:]:
             combined = combined | cls.MODIFIER_MAP[mod]
@@ -79,10 +80,9 @@ class MouseConfigBase:
 
 
 class MouseWheelConfig(MouseConfigBase):
-
     SETTINGS_GROUP = "MouseWheel"
 
-    def __init__(self, id, group, text, modifiers, invertible):
+    def __init__(self, id, group, text, modifiers: Sequence[str], invertible):
         self.id = id
         self.group = group
         self.text = text
@@ -123,10 +123,11 @@ class MouseWheelConfig(MouseConfigBase):
 
 
 class MouseConfig(MouseConfigBase):
-
     SETTINGS_GROUP = "Mouse"
 
-    def __init__(self, id, group, text, button, modifiers, invertible):
+    def __init__(
+        self, id, group, text, button: str, modifiers: Sequence[str], invertible
+    ):
         self.id = id
         self.group = group
         self.text = text
@@ -135,14 +136,14 @@ class MouseConfig(MouseConfigBase):
         self.invertible = invertible
         self.inverted = False
 
-    def get_button(self):
+    def get_button(self) -> str:
         return self.kb_settings.get_value(
             self.SETTINGS_GROUP, f"{self.id}_button", self.button
         )
 
-    def set_button(self, value):
+    def set_button(self, value: str):
         logger.debug(
-            f"Setting {self.SETTINGS_GROUP} button " f'for "{self.id}" to: {value}'
+            f'Setting {self.SETTINGS_GROUP} button for "{self.id}" to: {value}'
         )
         self.kb_settings.set_value(
             self.SETTINGS_GROUP, f"{self.id}_button", value, self.button
@@ -188,7 +189,6 @@ class MouseConfig(MouseConfigBase):
 
 
 class KeyboardSettings(QtCore.QSettings):
-
     MOUSEWHEEL_ACTIONS = ActionList(
         [
             MouseWheelConfig(
@@ -296,13 +296,21 @@ class KeyboardSettings(QtCore.QSettings):
         )
         super().__init__(filename, settings_format)
 
-    def set_list(self, group, key, values, default=None):
+    def set_list(
+        self,
+        group: str,
+        key: str,
+        values: Sequence[str],
+        default: Sequence[str] | None = None,
+    ):
         if values == default:
             self.remove(f"{group}/{key}")
         else:
             self.setValue(f"{group}/{key}", ", ".join(values))
 
-    def get_list(self, group, key, default=None):
+    def get_list(
+        self, group: str, key: str, default: Sequence[str] | None = None
+    ) -> list[str]:
         values = self.value(f"{group}/{key}")
         if values is not None:
             values = list(filter(lambda x: x, values.split(", ")))
@@ -330,13 +338,17 @@ class KeyboardSettings(QtCore.QSettings):
             self.remove(key)
         settings_events.restore_keyboard_defaults.emit()
 
-    def mousewheel_action_for_event(self, event):
+    def mousewheel_action_for_event(
+        self, event: QtGui.QWheelEvent
+    ) -> tuple[str, bool] | tuple[None, None]:
         for action in self.MOUSEWHEEL_ACTIONS.values():
             if action.matches_event(event):
                 return action.group, action.get_inverted()
         return None, None
 
-    def mouse_action_for_event(self, event):
+    def mouse_action_for_event(
+        self, event: QtGui.QMouseEvent
+    ) -> tuple[str, bool] | tuple[None, None]:
         for action in self.MOUSE_ACTIONS.values():
             if action.matches_event(event):
                 return action.group, action.get_inverted()

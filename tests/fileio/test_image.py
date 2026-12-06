@@ -3,8 +3,8 @@ import os.path
 from unittest.mock import patch
 
 import httpretty
-import plum
 import pytest
+from plum.exceptions import UnpackError
 from PyQt6 import QtCore, QtGui
 
 from beeref.fileio.image import exif_rotated_image, load_image
@@ -21,9 +21,7 @@ def test_exif_rotated_image_not_a_file(qapp):
 
 
 def test_exif_rotated_image_exif_unpack_error(qapp, imgfilename3x3):
-    with patch(
-        "beeref.fileio.image.exif.Image", side_effect=plum.exceptions.UnpackError()
-    ):
+    with patch("beeref.fileio.image.exif.Image", side_effect=UnpackError()):
         img = exif_rotated_image(imgfilename3x3)
         assert img.isNull() is False
 

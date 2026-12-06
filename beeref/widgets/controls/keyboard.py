@@ -10,7 +10,6 @@ logger = logging.getLogger(__name__)
 
 
 class KeyboardShortcutsEditor(QtWidgets.QKeySequenceEdit):
-
     def __init__(self, parent, index):
         super().__init__(parent)
         self.action = actions[index.row()]
@@ -58,7 +57,6 @@ class KeyboardShortcutsEditor(QtWidgets.QKeySequenceEdit):
 
 
 class KeyboardShortcutsDelegate(QtWidgets.QStyledItemDelegate):
-
     def createEditor(self, parent, option, index):
         return KeyboardShortcutsEditor(parent, index)
 
@@ -151,7 +149,6 @@ class KeyboardShortcutsModel(QtCore.QAbstractTableModel):
 
 
 class KeyboardShortcutsProxy(QtCore.QSortFilterProxyModel):
-
     def __init__(self):
         super().__init__()
         self.setSourceModel(KeyboardShortcutsModel())
@@ -165,7 +162,6 @@ class KeyboardShortcutsProxy(QtCore.QSortFilterProxyModel):
 
 
 class KeyboardShortcutsView(QtWidgets.QTableView):
-
     def __init__(self, parent):
         super().__init__(parent)
         self.setMinimumSize(QtCore.QSize(400, 200))

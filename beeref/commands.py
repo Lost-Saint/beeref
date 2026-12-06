@@ -1,9 +1,19 @@
+from collections.abc import Sequence
+
 from PyQt6 import QtCore, QtGui
+
+lazy from beeref.items import BeeItem, BeePixmapItem, BeeTextItem
+lazy from beeref.scene import BeeGraphicsScene
 
 
 class InsertItems(QtGui.QUndoCommand):
-
-    def __init__(self, scene, items, position=None, ignore_first_redo=False):
+    def __init__(
+        self,
+        scene: BeeGraphicsScene,
+        items: Sequence[BeeItem],
+        position: QtCore.QPointF | None = None,
+        ignore_first_redo=False,
+    ):
         super().__init__("Insert items")
         self.scene = scene
         self.items = items
@@ -16,7 +26,7 @@ class InsertItems(QtGui.QUndoCommand):
             return
 
         self.scene.deselect_all_items()
-        if self.position:
+        if self.position is not None:
             self.old_positions = []
             rect = self.scene.itemsBoundingRect(items=self.items)
             for item in self.items:
@@ -31,13 +41,13 @@ class InsertItems(QtGui.QUndoCommand):
         self.scene.deselect_all_items()
         for item in self.items:
             self.scene.removeItem(item)
-        if self.position:
+        if self.position is not None:
             for item, pos in zip(self.items, self.old_positions):
                 item.setPos(pos)
 
 
 class DeleteItems(QtGui.QUndoCommand):
-    def __init__(self, scene, items):
+    def __init__(self, scene: BeeGraphicsScene, items: Sequence[BeeItem]):
         super().__init__("Delete items")
         self.scene = scene
         self.items = items
@@ -54,8 +64,9 @@ class DeleteItems(QtGui.QUndoCommand):
 
 
 class MoveItemsBy(QtGui.QUndoCommand):
-
-    def __init__(self, items, delta, ignore_first_redo=False):
+    def __init__(
+        self, items: Sequence[BeeItem], delta: QtCore.QPointF, ignore_first_redo=False
+    ):
         super().__init__("Move items")
         self.items = items
         self.delta = delta
@@ -76,7 +87,13 @@ class MoveItemsBy(QtGui.QUndoCommand):
 class ScaleItemsBy(QtGui.QUndoCommand):
     """Scale items by a given factor around the given anchor."""
 
-    def __init__(self, items, factor, anchor, ignore_first_redo=False):
+    def __init__(
+        self,
+        items: Sequence[BeeItem],
+        factor: float,
+        anchor: QtCore.QPointF,
+        ignore_first_redo=False,
+    ):
         super().__init__("Scale items")
         self.ignore_first_redo = ignore_first_redo
         self.items = items
@@ -98,7 +115,13 @@ class ScaleItemsBy(QtGui.QUndoCommand):
 class RotateItemsBy(QtGui.QUndoCommand):
     """Rotate items by a given delta around the given anchor."""
 
-    def __init__(self, items, delta, anchor, ignore_first_redo=False):
+    def __init__(
+        self,
+        items: Sequence[BeeItem],
+        delta: float,
+        anchor: QtCore.QPointF,
+        ignore_first_redo=False,
+    ):
         super().__init__("Rotate items")
         self.ignore_first_redo = ignore_first_redo
         self.items = items
@@ -124,8 +147,7 @@ class RotateItemsBy(QtGui.QUndoCommand):
 
 
 class NormalizeItems(QtGui.QUndoCommand):
-
-    def __init__(self, items, scale_factors):
+    def __init__(self, items: Sequence[BeeItem], scale_factors: Sequence[float]):
         super().__init__("Normalize items")
         self.items = items
         self.scale_factors = scale_factors
@@ -142,8 +164,9 @@ class NormalizeItems(QtGui.QUndoCommand):
 
 
 class FlipItems(QtGui.QUndoCommand):
-
-    def __init__(self, items, anchor, vertical):
+    def __init__(
+        self, items: Sequence[BeeItem], anchor: QtCore.QPointF, vertical: bool
+    ):
         super().__init__("Flip items")
         self.items = items
         self.anchor = anchor
@@ -158,8 +181,7 @@ class FlipItems(QtGui.QUndoCommand):
 
 
 class ResetScale(QtGui.QUndoCommand):
-
-    def __init__(self, items):
+    def __init__(self, items: Sequence[BeeItem]):
         super().__init__("Reset Scale")
         self.items = items
 
@@ -175,8 +197,7 @@ class ResetScale(QtGui.QUndoCommand):
 
 
 class ResetRotation(QtGui.QUndoCommand):
-
-    def __init__(self, items):
+    def __init__(self, items: Sequence[BeeItem]):
         super().__init__("Reset Rotation")
         self.items = items
 
@@ -192,8 +213,7 @@ class ResetRotation(QtGui.QUndoCommand):
 
 
 class ResetFlip(QtGui.QUndoCommand):
-
-    def __init__(self, items):
+    def __init__(self, items: Sequence[BeeItem]):
         super().__init__("Reset Flip")
         self.items = items
 
@@ -211,10 +231,9 @@ class ResetFlip(QtGui.QUndoCommand):
 
 
 class ResetCrop(QtGui.QUndoCommand):
-
-    def __init__(self, items):
+    def __init__(self, items: Sequence[BeeItem]):
         super().__init__("Reset Crop")
-        self.items = [item for item in items if item.is_image]
+        self.items = [item for item in items if isinstance(item, BeePixmapItem)]
 
     def redo(self):
         self.old_crops = []
@@ -228,8 +247,7 @@ class ResetCrop(QtGui.QUndoCommand):
 
 
 class ResetTransforms(QtGui.QUndoCommand):
-
-    def __init__(self, items):
+    def __init__(self, items: Sequence[BeeItem]):
         super().__init__("Reset All Transformations")
         self.items = items
 
@@ -241,7 +259,7 @@ class ResetTransforms(QtGui.QUndoCommand):
                 "rotation": item.rotation(),
                 "flip": item.flip(),
             }
-            if item.is_image:
+            if isinstance(item, BeePixmapItem):
                 values["crop"] = item.crop
                 item.reset_crop()
             self.old_values.append(values)
@@ -257,13 +275,17 @@ class ResetTransforms(QtGui.QUndoCommand):
             item.setRotation(old["rotation"], anchor=item.center)
             if old["flip"] == -1:
                 item.do_flip(anchor=item.center)
-            if item.is_image:
+            if isinstance(item, BeePixmapItem):
                 item.crop = old["crop"]
 
 
 class ArrangeItems(QtGui.QUndoCommand):
-
-    def __init__(self, scene, items, positions):
+    def __init__(
+        self,
+        scene: BeeGraphicsScene,
+        items: Sequence[BeeItem],
+        positions: Sequence[QtCore.QPointF],
+    ):
         super().__init__("Arrange items")
         self.scene = scene
         self.items = items
@@ -283,7 +305,7 @@ class ArrangeItems(QtGui.QUndoCommand):
 
 
 class CropItem(QtGui.QUndoCommand):
-    def __init__(self, item, crop):
+    def __init__(self, item: BeePixmapItem, crop: QtCore.QRectF):
         super().__init__("Crop item")
         self.item = item
         self.crop = crop
@@ -297,8 +319,7 @@ class CropItem(QtGui.QUndoCommand):
 
 
 class ChangeText(QtGui.QUndoCommand):
-
-    def __init__(self, item, new_text, old_text):
+    def __init__(self, item: BeeTextItem, new_text: str, old_text: str):
         super().__init__("Change text")
         self.item = item
         self.new_text = new_text
@@ -314,12 +335,14 @@ class ChangeText(QtGui.QUndoCommand):
 class ChangeOpacity(QtGui.QUndoCommand):
     """Change opacity on images."""
 
-    def __init__(self, items, opacity, ignore_first_redo=False):
+    def __init__(
+        self, items: Sequence[BeeItem], opacity: float, ignore_first_redo=False
+    ):
         super().__init__("Change Opacity")
         self.ignore_first_redo = ignore_first_redo
-        self.items = list(filter(lambda item: item.is_image, items))
+        self.items = [item for item in items if isinstance(item, BeePixmapItem)]
         self.opacity = opacity
-        self.old_opacities = [item.opacity() for item in items]
+        self.old_opacities = [item.opacity() for item in self.items]
 
     def redo(self):
         if self.ignore_first_redo:
@@ -337,11 +360,11 @@ class ChangeOpacity(QtGui.QUndoCommand):
 class ToggleGrayscale(QtGui.QUndoCommand):
     """Toggle grayscale mode on images."""
 
-    def __init__(self, items, grayscale):
+    def __init__(self, items: Sequence[BeeItem], grayscale: bool):
         super().__init__("Toggle Grayscale")
-        self.items = list(filter(lambda item: item.is_image, items))
+        self.items = [item for item in items if isinstance(item, BeePixmapItem)]
         self.grayscale = grayscale
-        self.old_grayscales = [item.grayscale for item in items]
+        self.old_grayscales = [item.grayscale for item in self.items]
 
     def redo(self):
         for item in self.items:

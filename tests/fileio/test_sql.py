@@ -636,7 +636,7 @@ def test_sqliteio_read_updates_progress(tmpfile, view):
 
     io.create_schema_on_new()
     io.ex(
-        "INSERT INTO items (type, x, y, z, scale, data) " "VALUES (?, ?, ?, ?, ?, ?) ",
+        "INSERT INTO items (type, x, y, z, scale, data) VALUES (?, ?, ?, ?, ?, ?) ",
         ("pixmap", 0, 0, 0, 1, json.dumps({"filename": "bee.png"})),
     )
     io.ex("INSERT INTO sqlar (item_id, data) VALUES (?, ?)", (1, b""))
@@ -653,12 +653,12 @@ def test_sqliteio_read_canceled(tmpfile, view):
     io = SQLiteIO(tmpfile, view.scene, create_new=True, worker=worker)
     io.create_schema_on_new()
     io.ex(
-        "INSERT INTO items (type, x, y, z, scale, data) " "VALUES (?, ?, ?, ?, ?, ?) ",
+        "INSERT INTO items (type, x, y, z, scale, data) VALUES (?, ?, ?, ?, ?, ?) ",
         ("pixmap", 0, 0, 0, 1, json.dumps({"filename": "bee.png"})),
     )
     io.ex("INSERT INTO sqlar (item_id, data) VALUES (?, ?)", (1, b""))
     io.ex(
-        "INSERT INTO items (type, x, y, z, scale, data) " "VALUES (?, ?, ?, ?, ?, ?) ",
+        "INSERT INTO items (type, x, y, z, scale, data) VALUES (?, ?, ?, ?, ?, ?) ",
         ("pixmap", 50, 50, 0, 1, json.dumps({"filename": "bee2.png"})),
     )
     io.ex("INSERT INTO sqlar (item_id, data) VALUES (?, ?)", (2, b""))

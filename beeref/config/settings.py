@@ -2,6 +2,8 @@ import argparse
 import logging
 import os
 import os.path
+from collections.abc import Callable
+from typing import Any, NotRequired, TypedDict
 
 from PyQt6 import QtCore, QtGui
 
@@ -102,9 +104,15 @@ class BeeSettingsEvents(QtCore.QObject):
 settings_events = BeeSettingsEvents()
 
 
-class BeeSettings(QtCore.QSettings):
+class SettingsField[T](TypedDict, closed=True):
+    default: T
+    cast: NotRequired[Callable[[Any], T]]
+    validate: NotRequired[Callable[[T], bool]]
+    post_save_callback: NotRequired[Callable[[T], object]]
 
-    FIELDS = frozendict(
+
+class BeeSettings(QtCore.QSettings):
+    FIELDS: frozendict[str, SettingsField[Any]] = frozendict(
         {
             "Save/confirm_close_unsaved": {
                 "default": True,
@@ -121,8 +129,9 @@ class BeeSettings(QtCore.QSettings):
             },
             "Items/arrange_default": {
                 "default": "optimal",
-                "validate": lambda x: x
-                in ("optimal", "horizontal", "vertical", "square"),
+                "validate": lambda x: (
+                    x in ("optimal", "horizontal", "vertical", "square")
+                ),
             },
             "Items/image_allocation_limit": {
                 "default": 256,
@@ -206,11 +215,11 @@ class BeeSettings(QtCore.QSettings):
     def fileName(self):
         return os.path.normpath(super().fileName())
 
-    def get_settings_dir(self):  # pragma: no cover
+    def get_settings_dir(self) -> str | None:  # pragma: no cover
         args = CommandlineArgs()
         return args.settings_dir
 
-    def update_recent_files(self, filename):
+    def update_recent_files(self, filename: str):
         filename = os.path.abspath(filename)
         values = self.get_recent_files()
         if filename in values:
@@ -223,7 +232,7 @@ class BeeSettings(QtCore.QSettings):
             self.setValue("path", filename)
         self.endArray()
 
-    def get_recent_files(self, existing_only=False):
+    def get_recent_files(self, existing_only=False) -> list[str]:
         values = []
         size = self.beginReadArray("RecentFiles")
         for i in range(size):

@@ -18,7 +18,6 @@ logger = logging.getLogger(__name__)
 
 
 class BeeRefApplication(QtWidgets.QApplication):
-
     def event(self, event):
         if event.type() == QtCore.QEvent.Type.FileOpen:
             for widget in self.topLevelWidgets():
@@ -31,7 +30,6 @@ class BeeRefApplication(QtWidgets.QApplication):
 
 
 class BeeRefMainWindow(QtWidgets.QMainWindow):
-
     def __init__(self, app):
         super().__init__()
         app.setOrganizationName(constants.APPNAME)

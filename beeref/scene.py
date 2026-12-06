@@ -1,15 +1,25 @@
 import logging
 import math
+from collections.abc import Iterable, Iterator
 from functools import partial
 from queue import Queue
+from typing import Literal, cast
 
-import rpack
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
+lazy import rpack
 
 from beeref import commands
 from beeref.config import BeeSettings
-from beeref.items import BeeErrorItem, item_registry, sort_by_filename
+from beeref.items import (
+    BeeErrorItem,
+    BeeItem,
+    ItemRecord,
+    PixmapData,
+    TextData,
+    item_registry,
+    sort_by_filename,
+)
 from beeref.selection import MultiSelectItem, RubberbandItem
 
 logger = logging.getLogger(__name__)
@@ -22,7 +32,7 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
     MOVE_MODE = 1
     RUBBERBAND_MODE = 2
 
-    def __init__(self, undo_stack):
+    def __init__(self, undo_stack: QtGui.QUndoStack):
         super().__init__()
         self.active_mode = None
         self.undo_stack = undo_stack
@@ -31,7 +41,9 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         self.Z_STEP = 0.001
         self.selectionChanged.connect(self.on_selection_change)
         self.changed.connect(self.on_change)
-        self.items_to_add = Queue()
+        self.items_to_add: Queue[tuple[ItemRecord[PixmapData | TextData], bool]] = (
+            Queue()
+        )
         self.edit_item = None
         self.crop_item = None
         self.settings = BeeSettings()
@@ -77,7 +89,7 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         for item in self.selectedItems(user_only=True):
             self.internal_clipboard.append(item)
 
-    def paste_from_internal_clipboard(self, position):
+    def paste_from_internal_clipboard(self, position: QtCore.QPointF):
         copies = []
         for item in self.internal_clipboard:
             copy = item.create_copy()
@@ -103,7 +115,7 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         for item in items:
             item.setZValue(item.zValue() + delta)
 
-    def normalize_width_or_height(self, mode):
+    def normalize_width_or_height(self, mode: Literal["width", "height"]):
         """Scale the selected images to have the same width or height, as
         specified by ``mode``.
 
@@ -305,7 +317,7 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
             if item.is_image:
                 item.enter_crop_mode()
 
-    def sample_color_at(self, position):
+    def sample_color_at(self, position: QtCore.QPointF) -> QtGui.QColor | None:
         item_at_pos = self.itemAt(position, self.views()[0].transform())
         if item_at_pos:
             return item_at_pos.sample_color_at(position)
@@ -430,10 +442,11 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
             return list(filter(lambda i: hasattr(i, "save_id"), items))
         return items
 
-    def items_by_type(self, itype):
+    def items_by_type(self, itype: str) -> Iterator[BeeItem]:
         """Returns all items of the given type."""
 
-        return filter(lambda i: getattr(i, "TYPE", None) == itype, self.items())
+        items = filter(lambda i: getattr(i, "TYPE", None) == itype, self.items())
+        return cast(Iterator[BeeItem], items)
 
     def items_for_save(self):
         """Returns the items that are to be saved.
@@ -454,7 +467,11 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         for item in self.selectedItems():
             item.on_view_scale_change()
 
-    def itemsBoundingRect(self, selection_only=False, items=None):
+    def itemsBoundingRect(
+        self,
+        selection_only=False,
+        items: Iterable[BeeItem] | None = None,
+    ) -> QtCore.QRectF:
         """Returns the bounding rect of the scene's items; either all of them
         or only selected ones, or the items givin in ``items``.
 
@@ -486,7 +503,7 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
             QtCore.QPointF(min(x), min(y)), QtCore.QPointF(max(x), max(y))
         )
 
-    def get_selection_center(self):
+    def get_selection_center(self) -> QtCore.QPointF:
         rect = self.itemsBoundingRect(selection_only=True)
         return (rect.topLeft() + rect.bottomRight()) / 2
 
@@ -518,7 +535,9 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
                 self.itemsBoundingRect(selection_only=True)
             )
 
-    def add_item_later(self, itemdata, selected=False):
+    def add_item_later(
+        self, itemdata: ItemRecord[PixmapData | TextData], selected=False
+    ):
         """Keep an item for adding later via ``add_queued_items``
 
         :param dict itemdata: Defines the item's data

@@ -9,7 +9,6 @@ from .menu_structure import MENU_SEPARATOR, menu_structure
 
 
 class ActionsMixin:
-
     def actiongroup_set_enabled(self, group, value):
         for action in self.bee_actiongroups[group]:
             action.setEnabled(value)

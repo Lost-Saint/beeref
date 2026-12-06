@@ -8,7 +8,6 @@ logging.TRACE = 5
 
 
 class BeeLogger(logging.Logger):
-
     def __init__(self, name, level=logging.NOTSET):
         super().__init__(name, level)
         logging.addLevelName(logging.TRACE, "TRACE")

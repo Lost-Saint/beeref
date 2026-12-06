@@ -1,12 +1,14 @@
 import base64
 import logging
 import pathlib
-from xml.etree import ElementTree as ET
+lazy from xml.etree import ElementTree as ET
 
 from PyQt6 import QtCore, QtGui
 
 from beeref import constants, widgets
 from beeref.items import BeePixmapItem
+lazy from beeref.fileio import ThreadedIO
+lazy from beeref.scene import BeeGraphicsScene
 
 from .errors import BeeFileIOError
 
@@ -14,7 +16,6 @@ logger = logging.getLogger(__name__)
 
 
 class ExporterRegistry(dict):
-
     DEFAULT_TYPE = 0
 
     def __getitem__(self, key):
@@ -33,7 +34,6 @@ def register_exporter(cls):
 
 
 class ExporterBase:
-
     def emit_begin_processing(self, worker, start):
         if worker:
             worker.begin_processing.emit(start)
@@ -51,7 +51,12 @@ class ExporterBase:
         if worker:
             worker.user_input_required.emit(msg)
 
-    def handle_export_error(self, filename, error, worker):
+    def handle_export_error(
+        self,
+        filename: str | pathlib.Path,
+        error: Exception | str,
+        worker: ThreadedIO | None,
+    ):
         filename = str(filename)
         logger.debug(f"Export failed: {error}")
         if worker:
@@ -65,7 +70,7 @@ class ExporterBase:
 class SceneExporterBase(ExporterBase):
     """For exporting the scene to a single image."""
 
-    def __init__(self, scene):
+    def __init__(self, scene: BeeGraphicsScene):
         self.scene = scene
         self.scene.cancel_active_modes()
         self.scene.deselect_all_items()
@@ -84,7 +89,6 @@ class SceneExporterBase(ExporterBase):
 
 @register_exporter
 class SceneToPixmapExporter(SceneExporterBase):
-
     TYPE = ExporterRegistry.DEFAULT_TYPE
 
     def get_user_input(self, parent):
@@ -123,7 +127,7 @@ class SceneToPixmapExporter(SceneExporterBase):
         painter.end()
         return image
 
-    def export(self, filename, worker=None):
+    def export(self, filename: str, worker: ThreadedIO | None = None):
         logger.debug(f"Exporting scene to {filename}")
         self.emit_begin_processing(worker, 1)
         image = self.render_to_image()
@@ -144,7 +148,6 @@ class SceneToPixmapExporter(SceneExporterBase):
 
 @register_exporter
 class SceneToSVGExporter(SceneExporterBase):
-
     TYPE = "svg"
 
     def get_user_input(self, parent):
@@ -241,7 +244,7 @@ class SceneToSVGExporter(SceneExporterBase):
 
         return svg
 
-    def export(self, filename, worker=None):
+    def export(self, filename: str, worker: ThreadedIO | None = None):
         logger.debug(f"Exporting scene to {filename}")
         self.emit_begin_processing(worker, len(self.scene.items()))
         svg = self.render_to_svg(worker)
@@ -272,7 +275,7 @@ class ImagesToDirectoryExporter(ExporterBase):
     not auto-detected by file extension.
     """
 
-    def __init__(self, scene, dirname):
+    def __init__(self, scene: BeeGraphicsScene, dirname: str):
         self.scene = scene
         self.dirname = dirname
         self.items = list(self.scene.items_by_type(BeePixmapItem.TYPE))
@@ -284,7 +287,7 @@ class ImagesToDirectoryExporter(ExporterBase):
         self.start_from = 0
         self.handle_existing = None
 
-    def export(self, worker=None):
+    def export(self, worker: ThreadedIO | None = None):
         logger.debug(f"Exporting images to {self.dirname}")
         logger.debug(f"Starting at {self.start_from}")
 

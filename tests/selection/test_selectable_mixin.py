@@ -1052,7 +1052,7 @@ def test_mouse_release_event_when_no_action(view, item):
     event = MagicMock()
     item.active_mode = item.FLIP_MODE
     event.pos.return_value = QtCore.QPointF(-100, -100)
-    with patch("PyQt6.QtWidgets.QGraphicsPixmapItem" ".mouseReleaseEvent") as m:
+    with patch("PyQt6.QtWidgets.QGraphicsPixmapItem.mouseReleaseEvent") as m:
         item.mouseReleaseEvent(event)
         m.assert_called_once_with(event)
         assert item.active_mode is None

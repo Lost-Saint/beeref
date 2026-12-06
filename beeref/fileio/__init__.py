@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Callable, Sequence
 
 from PyQt6 import QtCore
 
@@ -7,10 +8,11 @@ from beeref.fileio.errors import BeeFileIOError
 from beeref.fileio.image import load_image
 from beeref.fileio.sql import SQLiteIO, is_bee_file
 from beeref.items import BeePixmapItem
+lazy from beeref.scene import BeeGraphicsScene
 
 __all__ = [
     "BeeFileIOError",
-    "ThreadedLoader",
+    "ThreadedIO",
     "is_bee_file",
     "load_bee",
     "load_images",
@@ -20,14 +22,19 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 
-def load_bee(filename, scene, worker=None):
+def load_bee(filename: str, scene: BeeGraphicsScene, worker: ThreadedIO | None = None):
     """Load BeeRef native file."""
     logger.info(f"Loading from file {filename}...")
     io = SQLiteIO(filename, scene, readonly=True, worker=worker)
     return io.read()
 
 
-def save_bee(filename, scene, create_new=False, worker=None):
+def save_bee(
+    filename: str,
+    scene: BeeGraphicsScene,
+    create_new=False,
+    worker: ThreadedIO | None = None,
+):
     """Save BeeRef native file."""
     logger.info(f"Saving to file {filename}...")
     logger.debug(f"Create new: {create_new}")
@@ -36,7 +43,12 @@ def save_bee(filename, scene, create_new=False, worker=None):
     logger.info("End save")
 
 
-def load_images(filenames, pos, scene, worker):
+def load_images(
+    filenames: Sequence[str | QtCore.QUrl],
+    pos: QtCore.QPointF,
+    scene: BeeGraphicsScene,
+    worker: ThreadedIO,
+):
     """Add images to existing scene."""
 
     errors = []
@@ -72,7 +84,7 @@ class ThreadedIO(QtCore.QThread):
     begin_processing = QtCore.pyqtSignal(int)
     user_input_required = QtCore.pyqtSignal(str)
 
-    def __init__(self, func, *args, **kwargs):
+    def __init__(self, func: Callable[..., object], *args, **kwargs):
         super().__init__()
         self.func = func
         self.args = args

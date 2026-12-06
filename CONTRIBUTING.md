@@ -24,10 +24,11 @@ Run unittests with:
 
 This will also generate a coverage report: `htmlcov/index.html`.
 
-Format the code with black and run the linter with:
+Format, lint and type check the code with:
 
-    uv run black .
+    uv run ruff format
     uv run ruff check
+    uv run ty check
 
 Add or remove dependencies with `uv add` / `uv remove` (use
 `--dev` or `--group <name>` for development dependencies) and commit

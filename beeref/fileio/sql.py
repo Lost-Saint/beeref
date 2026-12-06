@@ -19,7 +19,9 @@ import tempfile
 from PyQt6 import QtGui
 
 from beeref import constants
-from beeref.items import BeeErrorItem, BeePixmapItem
+from beeref.items import BeeErrorItem, BeePixmapItem, ItemRecord, PixmapData, TextData
+lazy from beeref.fileio import ThreadedIO
+lazy from beeref.scene import BeeGraphicsScene
 
 from .errors import IMG_LOADING_ERROR_MSG, BeeFileIOError
 from .schema import APPLICATION_ID, MIGRATIONS, SCHEMA, USER_VERSION
@@ -27,7 +29,7 @@ from .schema import APPLICATION_ID, MIGRATIONS, SCHEMA, USER_VERSION
 logger = logging.getLogger(__name__)
 
 
-def is_bee_file(path):
+def is_bee_file(path: str) -> bool:
     """Check whether the file at the given path is a bee file."""
 
     return os.path.splitext(path)[1] == ".bee"
@@ -56,8 +58,14 @@ def handle_sqlite_errors(func):
 
 
 class SQLiteIO:
-
-    def __init__(self, filename, scene, create_new=False, readonly=False, worker=None):
+    def __init__(
+        self,
+        filename: str,
+        scene: BeeGraphicsScene,
+        create_new=False,
+        readonly=False,
+        worker: ThreadedIO | None = None,
+    ):
         self.scene = scene
         self.create_new = create_new
         self.filename = filename
@@ -188,7 +196,7 @@ class SQLiteIO:
             self.worker.begin_processing.emit(len(rows))
 
         for i, row in enumerate(rows):
-            data = {
+            data: ItemRecord[PixmapData | TextData] = {
                 "save_id": row[0],
                 "type": row[1],
                 "x": row[2],
@@ -204,10 +212,13 @@ class SQLiteIO:
                 item = BeePixmapItem(QtGui.QImage())
                 item.pixmap_from_bytes(row[9])
                 if item.pixmap().isNull():
-                    item = data["data"]["text"] = (
-                        f"Image could not be loaded: {item.filename}\n"
-                        + IMG_LOADING_ERROR_MSG
-                    )
+                    filename = data["data"].get("filename")
+                    data["data"] = {
+                        "text": (
+                            f"Image could not be loaded: {filename}\n"
+                            + IMG_LOADING_ERROR_MSG
+                        )
+                    }
                     data["type"] = BeeErrorItem.TYPE
                 data["item"] = item
 

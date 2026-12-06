@@ -30,7 +30,6 @@ class RecentFilesModel(QtCore.QAbstractListModel):
 
 
 class RecentFilesView(QtWidgets.QListView):
-
     def __init__(self, parent, view, files=None):
         super().__init__(parent)
         self.view = view

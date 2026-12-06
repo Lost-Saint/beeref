@@ -14,7 +14,6 @@ logger = logging.getLogger(__name__)
 
 
 class MouseControlsEditor(MouseControlsEditorBase):
-
     def __init__(self, parent, index):
         self.init_dialog(
             parent, index, KeyboardSettings.MOUSE_ACTIONS, "Mouse Controls for:"
@@ -85,7 +84,6 @@ class MouseControlsEditor(MouseControlsEditorBase):
 
 
 class MouseDelegate(QtWidgets.QStyledItemDelegate):
-
     def createEditor(self, parent, option, index):
         widget = QtWidgets.QWidget(parent)
         widget.editor = MouseControlsEditor(widget, index)
@@ -125,7 +123,6 @@ class MouseModel(MouseControlsModelBase):
 
 
 class MouseProxy(QtCore.QSortFilterProxyModel):
-
     def __init__(self):
         super().__init__()
         self.setSourceModel(MouseModel())
@@ -139,7 +136,6 @@ class MouseProxy(QtCore.QSortFilterProxyModel):
 
 
 class MouseView(QtWidgets.QTableView):
-
     def __init__(self, parent):
         super().__init__(parent)
         self.setMinimumSize(QtCore.QSize(400, 200))

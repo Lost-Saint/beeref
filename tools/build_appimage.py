@@ -19,7 +19,7 @@ import subprocess
 from urllib.request import urlretrieve
 
 parser = argparse.ArgumentParser(
-    description=("Create an appimage for BeeRef. " "Run from the git root directory.")
+    description=("Create an appimage for BeeRef. Run from the git root directory.")
 )
 parser.add_argument(
     "-v", "--version", required=True, help="BeeRef version number/tag for output file"
@@ -142,7 +142,8 @@ ld_paths = ["${APPDIR}" + p for p in paths] + ["${LD_LIBRARY_PATH}"]
 ld_paths = ":".join(ld_paths)
 logger.debug(f"LD_LIBRARY_PATH: {ld_paths}")
 
-content = ["""#! /bin/bash
+content = [
+    """#! /bin/bash
 
 # If running from an extracted image, then export ARGV0 and APPDIR
 if [ -z "${APPIMAGE}" ]; then
@@ -159,7 +160,8 @@ export APPIMAGE_COMMAND=$(command -v -- "$ARGV0")
 
 # Export SSL certificate
 export SSL_CERT_FILE="${APPDIR}/opt/_internal/certs.pem"
-"""]
+"""
+]
 
 runbee = f'"$APPDIR/opt/python{PYVER}/bin/python{PYVER}" -I -m beeref "$@"'
 logfile = "/tmp/BeeRefAppimageLog.txt"

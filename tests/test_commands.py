@@ -57,6 +57,21 @@ def test_insert_items_with_position(view):
         assert item2.pos() == QtCore.QPointF(50, 40)
 
 
+def test_insert_items_with_position_at_origin(view):
+    view.scene.update_selection = MagicMock()
+    item = BeePixmapItem(QtGui.QImage())
+    item.setPos(50, 40)
+
+    with patch.object(
+        item, "bounding_rect_unselected", return_value=QtCore.QRectF(0, 0, 100, 80)
+    ):
+        command = commands.InsertItems(view.scene, [item], QtCore.QPointF(0, 0))
+        command.redo()
+        assert item.pos() == QtCore.QPointF(-50, -40)
+        command.undo()
+        assert item.pos() == QtCore.QPointF(50, 40)
+
+
 def test_insert_items_ignore_first_redo(view):
     view.scene.update_selection = MagicMock()
     view.scene.max_z = 5
@@ -471,7 +486,6 @@ def test_arrange_items(view):
             return_value=QtCore.QRectF(5, 5, 20, 30),
         ),
     ):
-
         command = commands.ArrangeItems(
             view.scene,
             [item1, item2, item3],

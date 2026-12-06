@@ -1,6 +1,5 @@
 IMG_LOADING_ERROR_MSG = (
-    "Unknown format or too big?\n"
-    "Check Settings -> Images & Items -> Maximum Image Size"
+    "Unknown format or too big?\nCheck Settings -> Images & Items -> Maximum Image Size"
 )
 
 

@@ -51,7 +51,6 @@ class GamutPainterThread(QtCore.QThread):
 
 
 class GamutWidget(QtWidgets.QWidget):
-
     def __init__(self, parent, item):
         super().__init__(parent)
         self.item = item

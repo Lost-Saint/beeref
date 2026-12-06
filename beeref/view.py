@@ -1,7 +1,9 @@
 import logging
 import os
 import os.path
+from collections.abc import Callable, Sequence
 from functools import partial
+from typing import TypedDict
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
@@ -11,7 +13,7 @@ from beeref.actions import ActionsMixin, actions
 from beeref.config import BeeSettings, CommandlineArgs, KeyboardSettings
 from beeref.fileio.errors import IMG_LOADING_ERROR_MSG
 from beeref.fileio.export import ImagesToDirectoryExporter, exporter_registry
-from beeref.items import BeePixmapItem, BeeTextItem
+from beeref.items import BeeItem, BeePixmapItem, BeeTextItem
 from beeref.main_controls import MainControlsMixin
 from beeref.scene import BeeGraphicsScene
 from beeref.utils import get_file_extension_from_format, qcolor_to_hex
@@ -20,11 +22,21 @@ commandline_args = CommandlineArgs()
 logger = logging.getLogger(__name__)
 
 
-class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
+class PreviousTransform(TypedDict, closed=True):
+    """View state to go back to when toggling "fit" off again."""
 
+    toggle_item: BeeItem
+    transform: QtGui.QTransform
+    center: QtCore.QPointF
+
+
+class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
     PAN_MODE = 1
     ZOOM_MODE = 2
     SAMPLE_COLOR_MODE = 3
+
+    # Shadows QGraphicsView.scene(); the view always owns a BeeGraphicsScene
+    scene: BeeGraphicsScene
 
     def __init__(self, app, parent=None):
         super().__init__(parent)
@@ -47,7 +59,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
         self.undo_stack.cleanChanged.connect(self.on_undo_clean_changed)
 
         self.filename = None
-        self.previous_transform = None
+        self.previous_transform: PreviousTransform | None = None
         self.active_mode = None
 
         self.scene = BeeGraphicsScene(self.undo_stack)
@@ -136,7 +148,9 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
     def on_context_menu(self, point):
         self.context_menu.exec(self.mapToGlobal(point))
 
-    def get_supported_image_formats(self, cls):
+    def get_supported_image_formats(
+        self, cls: type[QtGui.QImageReader | QtGui.QImageWriter]
+    ) -> str:
         formats = []
 
         for f in cls.supportedImageFormats():
@@ -157,14 +171,14 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
         self.filename = None
         self.setTransform(QtGui.QTransform())
 
-    def reset_previous_transform(self, toggle_item=None):
+    def reset_previous_transform(self, toggle_item: BeeItem | None = None):
         if (
             self.previous_transform
             and self.previous_transform["toggle_item"] != toggle_item
         ):
             self.previous_transform = None
 
-    def fit_rect(self, rect, toggle_item=None):
+    def fit_rect(self, rect: QtCore.QRectF, toggle_item: BeeItem | None = None):
         if toggle_item and self.previous_transform:
             logger.debug("Fit view: Reset to previous")
             self.setTransform(self.previous_transform["transform"])
@@ -188,7 +202,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
         self.fitInView(rect, Qt.AspectRatioMode.KeepAspectRatio)
         logger.trace("Fit view done")
 
-    def get_confirmation_unsaved_changes(self, msg):
+    def get_confirmation_unsaved_changes(self, msg: str) -> bool:
         confirm = self.settings.valueOrDefault("Save/confirm_close_unsaved")
         if confirm and not self.undo_stack.isClean():
             answer = QtWidgets.QMessageBox.question(
@@ -204,7 +218,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
 
     def on_action_new_scene(self):
         confirm = self.get_confirmation_unsaved_changes(
-            "There are unsaved changes. " "Are you sure you want to open a new scene?"
+            "There are unsaved changes. Are you sure you want to open a new scene?"
         )
         if confirm:
             self.clear_scene()
@@ -385,7 +399,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
         logger.debug("On items loaded: add queued items")
         self.scene.add_queued_items()
 
-    def on_loading_finished(self, filename, errors):
+    def on_loading_finished(self, filename: str, errors: list[str]):
         if errors:
             QtWidgets.QMessageBox.warning(
                 self,
@@ -402,12 +416,12 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
 
     def on_action_open_recent_file(self, filename):
         confirm = self.get_confirmation_unsaved_changes(
-            "There are unsaved changes. " "Are you sure you want to open a new scene?"
+            "There are unsaved changes. Are you sure you want to open a new scene?"
         )
         if confirm:
             self.open_from_file(filename)
 
-    def open_from_file(self, filename):
+    def open_from_file(self, filename: str):
         logger.info(f"Opening file {filename}")
         self.clear_scene()
         self.worker = fileio.ThreadedIO(fileio.load_bee, filename, self.scene)
@@ -420,7 +434,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
 
     def on_action_open(self):
         confirm = self.get_confirmation_unsaved_changes(
-            "There are unsaved changes. " "Are you sure you want to open a new scene?"
+            "There are unsaved changes. Are you sure you want to open a new scene?"
         )
         if not confirm:
             return
@@ -434,7 +448,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
             self.open_from_file(filename)
             self.filename = filename
 
-    def on_saving_finished(self, filename, errors):
+    def on_saving_finished(self, filename: str, errors: list[str]):
         if errors:
             QtWidgets.QMessageBox.warning(
                 self,
@@ -448,7 +462,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
             self.filename = filename
             self.undo_stack.setClean()
 
-    def do_save(self, filename, create_new):
+    def do_save(self, filename: str, create_new: bool):
         if not fileio.is_bee_file(filename):
             filename = f"{filename}.bee"
         self.worker = fileio.ThreadedIO(
@@ -514,7 +528,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
         )
         self.worker.start()
 
-    def on_export_finished(self, filename, errors):
+    def on_export_finished(self, filename: str, errors: list[str]):
         if errors:
             err_msg = "</br>".join(str(errors))
             QtWidgets.QMessageBox.warning(
@@ -585,7 +599,9 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
     def on_action_debuglog(self):
         widgets.DebugLogDialog(self)
 
-    def on_insert_images_finished(self, new_scene, filename, errors):
+    def on_insert_images_finished(
+        self, new_scene: bool, filename: str, errors: list[str]
+    ):
         """Callback for when loading of images is finished.
 
         :param new_scene: True if the scene was empty before, else False
@@ -596,7 +612,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
         logger.debug("Insert images finished")
         if errors:
             errornames = [f"<li>{fn}</li>" for fn in errors]
-            errornames = f"<ul>{"\n".join(errornames)}</ul>"
+            errornames = f"<ul>{'\n'.join(errornames)}</ul>"
             num = len(errors)
             msg = f"{num} image(s) could not be opened.<br/>"
             QtWidgets.QMessageBox.warning(
@@ -608,8 +624,12 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
         if new_scene:
             self.on_action_fit_scene()
 
-    def do_insert_images(self, filenames, pos=None):
-        if not pos:
+    def do_insert_images(
+        self,
+        filenames: Sequence[str | QtCore.QUrl],
+        pos: QtCore.QPoint | None = None,
+    ):
+        if pos is None:
             pos = self.get_view_center()
         self.scene.deselect_all_items()
         self.undo_stack.beginMacro("Insert Images")
@@ -758,7 +778,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
             logger.info("Maximum scene size reached")
         logger.trace("Done recalculating scene rectangle")
 
-    def get_zoom_size(self, func):
+    def get_zoom_size(self, func: Callable[[float, float], float]) -> float:
         """Calculates the size of all items' bounding box in the view's
         coordinates.
 
@@ -782,7 +802,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
     def get_scale(self):
         return self.transform().m11()
 
-    def pan(self, delta):
+    def pan(self, delta: QtCore.QPointF | QtCore.QPoint):
         if not self.scene.items():
             logger.debug("No items in scene; ignore pan")
             return
@@ -792,7 +812,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
         vscroll = self.verticalScrollBar()
         vscroll.setValue(int(vscroll.value() + delta.y()))
 
-    def zoom(self, delta, anchor):
+    def zoom(self, delta: float, anchor: QtCore.QPointF):
         if not self.scene.items():
             logger.debug("No items in scene; ignore zoom")
             return
@@ -802,8 +822,8 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
         # We can't use QGraphicsView's AnchorUnderMouse since it
         # uses the current cursor position while we need the initial mouse
         # press position for zooming with Ctrl + Middle Drag
-        anchor = QtCore.QPoint(round(anchor.x()), round(anchor.y()))
-        ref_point = self.mapToScene(anchor)
+        anchor_px = QtCore.QPoint(round(anchor.x()), round(anchor.y()))
+        ref_point = self.mapToScene(anchor_px)
         if delta == 0:
             return
         factor = 1 + abs(delta / 1000)
@@ -820,7 +840,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
                 logger.debug("Minimum zoom size reached")
                 return
 
-        self.pan(self.mapFromScene(ref_point) - anchor)
+        self.pan(self.mapFromScene(ref_point) - anchor_px)
         self.reset_previous_transform()
 
     def wheelEvent(self, event):

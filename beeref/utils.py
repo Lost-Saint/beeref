@@ -1,10 +1,13 @@
 import re
 from collections import OrderedDict
+from collections.abc import Mapping
 
 from PyQt6 import QtCore, QtGui
 
+from beeref.constants import Color
 
-def create_palette_from_dict(conf):
+
+def create_palette_from_dict(conf: Mapping[str, Color]) -> QtGui.QPalette:
     """Create a palette from a config dictionary. Keys are a string of
     'ColourGroup:ColorRole' and values are a (r, g, b) tuple. E.g:
     {
@@ -36,7 +39,9 @@ def create_palette_from_dict(conf):
     return palette
 
 
-def get_rect_from_points(point1, point2):
+def get_rect_from_points(
+    point1: QtCore.QPointF, point2: QtCore.QPointF
+) -> QtCore.QRectF:
     """Constructs a QRectF from the given QPointF. The points can be *any*
     two opposing corners of the rectangle."""
 
@@ -47,7 +52,7 @@ def get_rect_from_points(point1, point2):
     return QtCore.QRectF(topleft, bottomright)
 
 
-def round_to(number, base):
+def round_to(number: float, base: float) -> float:
     """Rounds to the given base.
 
     E.g. with ``base=5`` round to the nearest number divisible by 5.
@@ -56,7 +61,7 @@ def round_to(number, base):
     return base * round(number / base)
 
 
-def get_file_extension_from_format(formatstr):
+def get_file_extension_from_format(formatstr: str) -> str:
     """Extracts the first file extension from a Qt file dialog format,
     e.g. 'JPEG (*.jpg *.jpeg)' yields 'jpg'.
     """
@@ -66,7 +71,7 @@ def get_file_extension_from_format(formatstr):
     return ext.removeprefix("*.")
 
 
-def qcolor_to_hex(color):
+def qcolor_to_hex(color: QtGui.QColor) -> str:
     """Returns the QColor as a hex represenation string:
     #RRGGBBAA if the color has transparencey, otherwise #RRGGBB.
     """
@@ -82,7 +87,6 @@ def qcolor_to_hex(color):
 
 
 class ActionList(OrderedDict):
-
     def __init__(self, actions):
         super().__init__()
         for action in actions:

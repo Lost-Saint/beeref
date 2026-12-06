@@ -5,7 +5,9 @@ text).
 import logging
 import os.path
 from collections import defaultdict
+from collections.abc import Iterable
 from functools import cached_property
+from typing import Any, ClassVar, NotRequired, Self, TypedDict, Unpack
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
@@ -17,15 +19,48 @@ from beeref.selection import SelectableMixin
 
 logger = logging.getLogger(__name__)
 
-item_registry = {}
+
+class PixmapData(TypedDict, closed=True):
+    """Extra data stored per image in a bee file. Files from older
+    versions may not have all keys."""
+
+    filename: NotRequired[str | None]
+    opacity: NotRequired[float]
+    grayscale: NotRequired[bool]
+    crop: NotRequired[list[float]]  # x, y, width, height
 
 
-def register_item(cls):
+class TextData(TypedDict, closed=True):
+    """Extra data stored per text or error item in a bee file."""
+
+    text: str
+
+
+class ItemRecord[D](TypedDict, total=False, closed=True):
+    """An item's state: a row read from a bee file, or a new item to
+    add to the scene. ``type`` selects the item class."""
+
+    type: str
+    save_id: int
+    x: float
+    y: float
+    z: float
+    scale: float
+    rotation: float
+    flip: int
+    data: D
+    item: BeePixmapItem
+
+
+item_registry: dict[str, type[BeeItemMixin]] = {}
+
+
+def register_item[T: type[BeeItemMixin]](cls: T) -> T:
     item_registry[cls.TYPE] = cls
     return cls
 
 
-def sort_by_filename(items):
+def sort_by_filename[T: QtWidgets.QGraphicsItem](items: Iterable[T]) -> list[T]:
     """Order items by filename.
 
     Items with a filename (ordered by filename) first, then items
@@ -54,6 +89,14 @@ def sort_by_filename(items):
 class BeeItemMixin(SelectableMixin):
     """Base for all items added by the user."""
 
+    TYPE: ClassVar[str]
+
+    @classmethod
+    def create_from_data(cls, **kwargs: Unpack[ItemRecord[Any]]) -> Any:
+        # Any: the result is this mixin combined with a QGraphicsItem
+        # subclass, which can't be expressed as a type
+        raise NotImplementedError  # pragma: no cover
+
     def set_pos_center(self, pos):
         """Sets the position using the item's center as the origin point."""
 
@@ -80,7 +123,7 @@ class BeeItemMixin(SelectableMixin):
         ):
             self.bring_to_front()
 
-    def update_from_data(self, **kwargs):
+    def update_from_data(self, **kwargs: Unpack[ItemRecord[object]]):
         self.save_id = kwargs.get("save_id", self.save_id)
         self.setPos(kwargs.get("x", self.pos().x()), kwargs.get("y", self.pos().y()))
         self.setZValue(kwargs.get("z", self.zValue()))
@@ -110,7 +153,9 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
         self.grayscale = False
 
     @classmethod
-    def create_from_data(self, **kwargs):
+    def create_from_data(
+        cls, **kwargs: Unpack[ItemRecord[PixmapData]]
+    ) -> BeePixmapItem:
         item = kwargs.pop("item")
         data = kwargs.pop("data", {})
         item.filename = item.filename or data.get("filename")
@@ -183,7 +228,7 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
 
         self.update()
 
-    def sample_color_at(self, pos):
+    def sample_color_at(self, pos: QtCore.QPointF) -> QtGui.QColor | None:
         ipos = self.mapFromScene(pos)
         if self.grayscale:
             pm = self._grayscale_pixmap
@@ -201,7 +246,7 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
         else:
             return self.crop
 
-    def get_extra_save_data(self):
+    def get_extra_save_data(self) -> PixmapData:
         return {
             "filename": self.filename,
             "opacity": self.opacity(),
@@ -661,7 +706,7 @@ class BeeTextItem(BeeItemMixin, QtWidgets.QGraphicsTextItem):
         self.setDefaultTextColor(QtGui.QColor(*COLORS["Scene:Text"]))
 
     @classmethod
-    def create_from_data(cls, **kwargs):
+    def create_from_data(cls, **kwargs: Unpack[ItemRecord[TextData]]) -> Self:
         data = kwargs.get("data", {})
         item = cls(**data)
         return item
@@ -670,7 +715,7 @@ class BeeTextItem(BeeItemMixin, QtWidgets.QGraphicsTextItem):
         txt = self.toPlainText()[:40]
         return f'Text "{txt}"'
 
-    def get_extra_save_data(self):
+    def get_extra_save_data(self) -> TextData:
         return {"text": self.toPlainText()}
 
     def contains(self, point):
@@ -768,7 +813,7 @@ class BeeErrorItem(BeeItemMixin, QtWidgets.QGraphicsTextItem):
         self.setDefaultTextColor(QtGui.QColor(*COLORS["Scene:Text"]))
 
     @classmethod
-    def create_from_data(cls, **kwargs):
+    def create_from_data(cls, **kwargs: Unpack[ItemRecord[TextData]]) -> Self:
         data = kwargs.get("data", {})
         item = cls(**data)
         return item
@@ -790,7 +835,7 @@ class BeeErrorItem(BeeItemMixin, QtWidgets.QGraphicsTextItem):
         super().paint(painter, option, widget)
         self.paint_selectable(painter, option, widget)
 
-    def update_from_data(self, **kwargs):
+    def update_from_data(self, **kwargs: Unpack[ItemRecord[object]]):
         self.original_save_id = kwargs.get("save_id", self.original_save_id)
         self.setPos(kwargs.get("x", self.pos().x()), kwargs.get("y", self.pos().y()))
         self.setZValue(kwargs.get("z", self.zValue()))
@@ -816,3 +861,6 @@ class BeeErrorItem(BeeItemMixin, QtWidgets.QGraphicsTextItem):
 
     def copy_to_clipboard(self, clipboard):
         clipboard.setText(self.toPlainText())
+
+
+type BeeItem = BeePixmapItem | BeeTextItem | BeeErrorItem

@@ -1,6 +1,19 @@
-MENU_SEPARATOR = 0
+from typing import Literal, TypedDict
 
-menu_structure = [
+MENU_SEPARATOR: Literal[0] = 0
+
+
+class Menu(TypedDict, closed=True):
+    menu: str
+    # Action IDs, separators and submenus, or the name of a method that
+    # fills the menu dynamically (e.g. recent files)
+    items: list[MenuItem] | str
+
+
+type MenuItem = str | Literal[0] | Menu
+
+
+menu_structure: list[Menu] = [
     {
         "menu": "&File",
         "items": [

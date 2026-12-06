@@ -1,18 +1,18 @@
 import logging
 import os.path
 import tempfile
-from urllib import parse, request
-from urllib.error import URLError
+lazy from urllib import parse, request
+lazy from urllib.error import URLError
 
-import exif
-import plum
-from lxml import etree
-from PyQt6 import QtGui
+from PyQt6 import QtCore, QtGui
+lazy import exif
+lazy from lxml import etree
+lazy from plum.exceptions import UnpackError
 
 logger = logging.getLogger(__name__)
 
 
-def exif_rotated_image(path=None):
+def exif_rotated_image(path: str | None = None) -> QtGui.QImage:
     """Returns a QImage that is transformed according to the source's
     orientation EXIF data.
     """
@@ -24,7 +24,7 @@ def exif_rotated_image(path=None):
     with open(path, "rb") as f:
         try:
             exifimg = exif.Image(f)
-        except plum.exceptions.UnpackError, NotImplementedError:
+        except UnpackError, NotImplementedError:
             logger.exception(f"Exif parser failed on image: {path}")
             return img
 
@@ -62,7 +62,7 @@ def exif_rotated_image(path=None):
     return img
 
 
-def load_image(path):
+def load_image(path: str | QtCore.QUrl) -> tuple[QtGui.QImage, str]:
     if isinstance(path, str):
         path = os.path.normpath(path)
         return (exif_rotated_image(path), path)

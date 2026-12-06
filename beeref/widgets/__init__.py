@@ -17,7 +17,6 @@ logger = logging.getLogger(__name__)
 
 
 class BeeProgressDialog(QtWidgets.QProgressDialog):
-
     def __init__(self, label, worker, maximum=0, parent=None):
         super().__init__(label, "Cancel", 0, maximum, parent=parent)
         logger.debug("Initialised progress bar")
@@ -188,7 +187,6 @@ class SceneToPixmapExporterDialog(QtWidgets.QDialog):
 
 
 class ChangeOpacityDialog(QtWidgets.QDialog):
-
     def __init__(self, parent, images, undo_stack):
         super().__init__(parent)
         self.undo_stack = undo_stack
@@ -266,7 +264,6 @@ class BeeNotification(QtWidgets.QWidget):
 
 
 class SampleColorWidget(QtWidgets.QWidget):
-
     OFFSET = 10  # Offset from mouse pointer
     SIZE = 50
     NONE_COLOR = QtGui.QColor(0, 0, 0, 0)
@@ -296,7 +293,6 @@ class SampleColorWidget(QtWidgets.QWidget):
 
 
 class ExportImagesFileExistsDialog(QtWidgets.QDialog):
-
     def __init__(self, parent, filename):
         super().__init__(parent)
         self.setWindowTitle("File exists")
