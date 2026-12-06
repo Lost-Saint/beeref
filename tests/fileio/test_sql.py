@@ -541,6 +541,27 @@ def test_sqliteio_write_canceled(tmpfile, view):
     worker.finished.emit.assert_called_once_with(tmpfile, [])
 
 
+def test_sqliteio_write_canceled_leaves_existing_file_unchanged(tmpfile, view):
+    items = [BeePixmapItem(QtGui.QImage(10, 10, QtGui.QImage.Format.Format_RGB32))]
+    items.append(BeePixmapItem(QtGui.QImage(10, 10, QtGui.QImage.Format.Format_RGB32)))
+    for item in items:
+        view.scene.addItem(item)
+    SQLiteIO(tmpfile, view.scene, create_new=True).write()
+    for item in items:
+        item.setPos(50, 60)
+    new_item = BeePixmapItem(QtGui.QImage(10, 10, QtGui.QImage.Format.Format_RGB32))
+    view.scene.addItem(new_item)
+
+    worker = MagicMock(canceled=True)
+    io = SQLiteIO(tmpfile, view.scene, create_new=False, worker=worker)
+    io.write()
+
+    rows = io.fetchall("SELECT x, y FROM items")
+    assert rows == [(0.0, 0.0), (0.0, 0.0)]
+    assert new_item.save_id is None
+    worker.finished.emit.assert_called_once_with(tmpfile, [])
+
+
 def test_sqliteio_read_reads_readonly_text_item(tmpfile, view):
     io = SQLiteIO(tmpfile, view.scene, create_new=True)
     io.create_schema_on_new()

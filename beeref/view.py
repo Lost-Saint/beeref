@@ -456,9 +456,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
             parent=self, caption="Open file", filter=f"{constants.APPNAME} File (*.bee)"
         )
         if filename:
-            filename = os.path.normpath(filename)
-            self.open_from_file(filename)
-            self.filename = filename
+            self.open_from_file(os.path.normpath(filename))
 
     def on_saving_finished(self, filename: str, errors: list[str]):
         if errors:
@@ -470,6 +468,8 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
                     "<p>File/directory not accessible</p>"
                 ),
             )
+        elif self.worker.canceled:
+            logger.debug("Saving canceled; scene stays unsaved")
         else:
             self.filename = filename
             self.undo_stack.setClean()
@@ -747,7 +747,10 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
         if self.scene.has_selection():
             item = self.scene.selectedItems(user_only=True)[0]
             grayscale = getattr(item, "grayscale", False)
-            actions.actions["grayscale"].qaction.setChecked(grayscale)
+            qaction = actions.actions["grayscale"].qaction
+            # Only reflect the selection; don't trigger the grayscale action
+            with QtCore.QSignalBlocker(qaction):
+                qaction.setChecked(grayscale)
         self.viewport().repaint()
 
     def on_cursor_changed(self, cursor):

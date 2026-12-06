@@ -32,12 +32,27 @@
   crashes (by DarkDefender)
 - Fixed a crash when pressing the crop shortcut while dragging an image
   (by DarkDefender)
+- Canceling a save no longer deletes items from the bee file, and the
+  scene stays marked as unsaved
+- Fixed a failed attempt to open a bee file still being treated as the
+  current file, so that saving would overwrite it with an empty scene
+- Placeholders for images that couldn't be loaded can now be selected
+  and deleted
+- Selecting images no longer changes their grayscale setting or adds
+  undo steps
+- Cropping can no longer shrink an image to nothing, which made it
+  invisible and crashed normalizing and arranging. Images saved with
+  such a crop are shown uncropped again
+- Fixed BeeRef hanging instead of exiting when an error occurs during
+  startup
 
 ## Changed
 
 - Arrange Horiszontal/Vertical now also sort by filename instead of
   the previous seemingly random behaviour
 - BeeRef now requires Python 3.15 and is built with Qt 6.12
+- Unexpected errors no longer close BeeRef (losing unsaved work).
+  They are logged and shown as a notification instead
 
 # 0.3.3 - 2024-05-05
 

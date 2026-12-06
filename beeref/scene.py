@@ -13,13 +13,15 @@ from beeref import commands
 from beeref.config import BeeSettings
 from beeref.items import (
     BeeErrorItem,
+    BeeItem,
     BeeItemMixin,
     BeePixmapItem,
     BeeTextItem,
     ItemRecord,
     PixmapData,
+    SavedItem,
     TextData,
-    UserItem,
+    is_saved_item,
     is_user_item,
     item_registry,
     sort_by_filename,
@@ -440,7 +442,7 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         super().mouseReleaseEvent(event)
 
     @overload
-    def selectedItems(self, user_only: Literal[True]) -> list[UserItem]: ...
+    def selectedItems(self, user_only: Literal[True]) -> list[BeeItem]: ...
     @overload
     def selectedItems(
         self, user_only: bool = False
@@ -448,8 +450,6 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
     def selectedItems(self, user_only=False):
         """If ``user_only`` is set to ``True``, only return items added
         by the user (i.e. no multi select outlines and other UI items).
-
-        User items are items that have a ``save_id`` attribute.
         """
 
         items = super().selectedItems()
@@ -462,13 +462,13 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
 
         return (item for item in self.items() if isinstance(item, cls))
 
-    def items_for_save(self) -> Iterator[UserItem]:
+    def items_for_save(self) -> Iterator[SavedItem]:
         """Returns the items that are to be saved.
 
         Items to be saved are items that have a save_id attribute.
         """
 
-        return filter(is_user_item, self.items(order=Qt.SortOrder.AscendingOrder))
+        return filter(is_saved_item, self.items(order=Qt.SortOrder.AscendingOrder))
 
     def clear_save_ids(self):
         for item in self.items_for_save():

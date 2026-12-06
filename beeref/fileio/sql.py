@@ -264,6 +264,7 @@ class SQLiteIO:
         to_delete = to_delete - keep
 
         to_save = list(self.scene.items_for_save())
+        inserted = []
         if self.worker:
             self.worker.begin_processing.emit(len(to_save))
         for i, item in enumerate(to_save):
@@ -273,13 +274,19 @@ class SQLiteIO:
                 to_delete.remove(item.save_id)
             else:
                 self.insert_item(item)
+                inserted.append(item)
             if self.worker:
                 self.worker.progress.emit(i)
                 if self.worker.canceled:
-                    break
+                    logger.debug("Saving canceled; rolling back")
+                    self.connection.rollback()
+                    for item in inserted:
+                        item.save_id = None
+                    self.worker.finished.emit(self.filename, [])
+                    return
         self.delete_items(to_delete)
-        self.ex("VACUUM")
         self.connection.commit()
+        self.ex("VACUUM")
         if self.worker:
             self.worker.finished.emit(self.filename, [])
 
@@ -287,7 +294,6 @@ class SQLiteIO:
         to_delete = [(pk,) for pk in to_delete]
         self.exmany("DELETE FROM items WHERE id=?", to_delete)
         self.exmany("DELETE FROM sqlar WHERE item_id=?", to_delete)
-        self.connection.commit()
 
     def insert_item(self, item):
         self.ex(
@@ -315,7 +321,6 @@ class SQLiteIO:
                 "VALUES (?, ?, ?, ?, ?)",
                 (item.save_id, name, 0o644, len(pixmap), pixmap),
             )
-        self.connection.commit()
 
     def update_item(self, item):
         """Update item data.
@@ -338,4 +343,3 @@ class SQLiteIO:
                 item.save_id,
             ),
         )
-        self.connection.commit()

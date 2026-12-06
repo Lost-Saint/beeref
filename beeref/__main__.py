@@ -8,7 +8,7 @@ import sys
 
 from PyQt6 import QtCore, QtWidgets
 
-from beeref import constants
+from beeref import constants, widgets
 from beeref.assets import BeeAssets
 from beeref.config import BeeSettings, CommandlineArgs, logfile_name
 from beeref.utils import create_palette_from_dict
@@ -75,9 +75,45 @@ def handle_sigint(signum, frame):
     QtWidgets.QApplication.quit()
 
 
+class ErrorNotifier(QtCore.QObject):
+    """Tells the user about unexpected errors without closing BeeRef, so
+    unsaved work isn't lost.
+
+    Errors can come from worker threads, so they are passed on via a signal
+    to this object, which lives in the main thread.
+    """
+
+    error_raised = QtCore.pyqtSignal(str, arguments=[])
+    MIN_INTERVAL_MS = 3000  # Don't stack notifications for repeating errors
+
+    def __init__(self, window: BeeRefMainWindow):
+        super().__init__(window)
+        self.window = window
+        self.last_shown = QtCore.QElapsedTimer()
+        self.error_raised.connect(self.on_error_raised)
+
+    def on_error_raised(self, msg: str):
+        if self.last_shown.isValid() and (
+            self.last_shown.elapsed() < self.MIN_INTERVAL_MS
+        ):
+            return
+        self.last_shown.start()
+        widgets.BeeNotification(self.window.view, msg)
+
+
+error_notifier: ErrorNotifier | None = None
+
+
 def handle_uncaught_exception(exc_type, exc, traceback):
-    logger.critical("Unhandled exception", exc_info=(exc_type, exc, traceback))
-    QtWidgets.QApplication.quit()
+    if issubclass(exc_type, KeyboardInterrupt) or error_notifier is None:
+        logger.critical("Unhandled exception", exc_info=(exc_type, exc, traceback))
+        QtWidgets.QApplication.quit()
+        return
+    logger.error("Unhandled exception", exc_info=(exc_type, exc, traceback))
+    error_notifier.error_raised.emit(
+        f"Something went wrong: {exc_type.__name__}: {exc}\n"
+        "BeeRef is still running. Details are in the log file."
+    )
 
 
 sys.excepthook = handle_uncaught_exception
@@ -96,21 +132,29 @@ def main():
     assert not args.debug_raise_error, args.debug_raise_error
 
     os.environ["QT_DEBUG_PLUGINS"] = "1"
-    app = BeeRefApplication(sys.argv)
-    palette = create_palette_from_dict(constants.COLORS)
-    app.setPalette(palette)
-    bee = BeeRefMainWindow(app)
+    global error_notifier
+    try:
+        app = BeeRefApplication(sys.argv)
+        palette = create_palette_from_dict(constants.COLORS)
+        app.setPalette(palette)
+        bee = BeeRefMainWindow(app)
+        error_notifier = ErrorNotifier(bee)
 
-    signal.signal(signal.SIGINT, handle_sigint)
-    # Repeatedly run python-noop to give the interpreter time to
-    # handle signals
-    safe_timer(50, lambda: None)
+        signal.signal(signal.SIGINT, handle_sigint)
+        # Repeatedly run python-noop to give the interpreter time to
+        # handle signals
+        safe_timer(50, lambda: None)
 
-    app.exec()
-    del bee
-    del app
-    logger.debug("BeeRef closed")
-    QtCore.qInstallMessageHandler(None)
+        app.exec()
+        error_notifier = None
+        del bee
+        del app
+        logger.debug("BeeRef closed")
+    finally:
+        error_notifier = None
+        # Qt must not call back into Python while the interpreter shuts
+        # down, or exiting hangs (e.g. after an error during startup)
+        QtCore.qInstallMessageHandler(None)
 
 
 if __name__ == "__main__":

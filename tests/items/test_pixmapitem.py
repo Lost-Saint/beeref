@@ -377,6 +377,24 @@ def test_create_from_data_with_crop(item):
     assert item.crop == QtCore.QRectF(10, 20, 30, 40)
 
 
+def test_create_from_data_ignores_empty_crop(qapp, item):
+    full = item.crop
+    BeePixmapItem.create_from_data(item=item, data={"crop": [10, 20, 0, 40]})
+    assert item.crop == full
+
+
+def test_crop_drag_cant_collapse_crop(view, item):
+    view.scene.addItem(item)
+    item.crop_mode = True
+    item.crop_temp = QtCore.QRectF(0, 0, 100, 80)
+    item.crop_mode_move = item.crop_edge_right
+    item.crop_mode_event_start = QtCore.QPointF(100, 40)
+    event = MagicMock()
+    event.pos.return_value = QtCore.QPointF(-500, 40)
+    item.mouseMoveEvent(event)
+    assert item.crop_temp == QtCore.QRectF(0, 0, 1, 80)
+
+
 def test_create_from_data_with_opacity(item):
     new_item = BeePixmapItem.create_from_data(
         item=item, data={"filename": "foobar.png", "opacity": 0.7}
@@ -786,41 +804,41 @@ def test_mouse_press_event_crop_mode_outside_handle_outside_crop(
         ((25, 40), "crop_handle_topleft", (25, 40)),
         ((0, 0), "crop_handle_topleft", (0, 0)),
         ((-5, -5), "crop_handle_topleft", (0, 0)),
-        ((40, 60), "crop_handle_topleft", (40, 60)),
-        ((100, 80), "crop_handle_topleft", (40, 60)),
+        ((40, 60), "crop_handle_topleft", (39, 59)),
+        ((100, 80), "crop_handle_topleft", (39, 59)),
         ((25, 40), "crop_handle_bottomleft", (25, 40)),
         ((0, 80), "crop_handle_bottomleft", (0, 80)),
         ((-5, 85), "crop_handle_bottomleft", (0, 80)),
-        ((40, 20), "crop_handle_bottomleft", (40, 20)),
-        ((45, 15), "crop_handle_bottomleft", (40, 20)),
+        ((40, 20), "crop_handle_bottomleft", (39, 21)),
+        ((45, 15), "crop_handle_bottomleft", (39, 21)),
         ((25, 40), "crop_handle_bottomright", (25, 40)),
-        ((10, 20), "crop_handle_bottomright", (10, 20)),
-        ((5, 15), "crop_handle_bottomright", (10, 20)),
+        ((10, 20), "crop_handle_bottomright", (11, 21)),
+        ((5, 15), "crop_handle_bottomright", (11, 21)),
         ((100, 80), "crop_handle_bottomright", (100, 80)),
         ((105, 85), "crop_handle_bottomright", (100, 80)),
         ((25, 40), "crop_handle_topright", (25, 40)),
-        ((10, 0), "crop_handle_topright", (10, 0)),
-        ((5, -5), "crop_handle_topright", (10, 0)),
-        ((100, 60), "crop_handle_topright", (100, 60)),
-        ((105, 65), "crop_handle_topright", (100, 60)),
+        ((10, 0), "crop_handle_topright", (11, 0)),
+        ((5, -5), "crop_handle_topright", (11, 0)),
+        ((100, 60), "crop_handle_topright", (100, 59)),
+        ((105, 65), "crop_handle_topright", (100, 59)),
         ((25, 40), "crop_edge_top", (25, 40)),
         ((0, 0), "crop_edge_top", (0, 0)),
         ((-5, -5), "crop_edge_top", (0, 0)),
-        ((100, 60), "crop_edge_top", (100, 60)),
-        ((105, 65), "crop_edge_top", (100, 60)),
+        ((100, 60), "crop_edge_top", (100, 59)),
+        ((105, 65), "crop_edge_top", (100, 59)),
         ((25, 40), "crop_edge_bottom", (25, 40)),
-        ((0, 20), "crop_edge_bottom", (0, 20)),
-        ((-5, 15), "crop_edge_bottom", (0, 20)),
+        ((0, 20), "crop_edge_bottom", (0, 21)),
+        ((-5, 15), "crop_edge_bottom", (0, 21)),
         ((100, 80), "crop_edge_bottom", (100, 80)),
         ((105, 85), "crop_edge_bottom", (100, 80)),
         ((25, 40), "crop_edge_left", (25, 40)),
         ((0, 0), "crop_edge_left", (0, 0)),
         ((-5, -5), "crop_edge_left", (0, 0)),
-        ((40, 80), "crop_edge_left", (40, 80)),
-        ((45, 85), "crop_edge_left", (40, 80)),
+        ((40, 80), "crop_edge_left", (39, 80)),
+        ((45, 85), "crop_edge_left", (39, 80)),
         ((25, 40), "crop_edge_right", (25, 40)),
-        ((10, 0), "crop_edge_right", (10, 0)),
-        ((5, -5), "crop_edge_right", (10, 0)),
+        ((10, 0), "crop_edge_right", (11, 0)),
+        ((5, -5), "crop_edge_right", (11, 0)),
         ((100, 80), "crop_edge_right", (100, 80)),
         ((105, 85), "crop_edge_right", (100, 80)),
     ],

@@ -299,6 +299,22 @@ def test_on_action_open(dialog_mock, view, qtbot):
     view.cancel_active_modes.assert_called_with()
 
 
+@patch("PyQt6.QtWidgets.QMessageBox.warning")
+@patch("PyQt6.QtWidgets.QFileDialog.getOpenFileName")
+def test_on_action_open_when_file_broken(
+    dialog_mock, warning_mock, view, qtbot, tmpdir
+):
+    filename = os.path.join(tmpdir, "broken.bee")
+    with open(filename, "w") as f:
+        f.write("not a bee file")
+    dialog_mock.return_value = (filename, None)
+
+    view.on_action_open()
+    qtbot.waitUntil(lambda: warning_mock.called is True)
+    assert view.filename is None
+    assert view.settings.get_recent_files() == []
+
+
 @patch(
     "beeref.view.BeeGraphicsView.get_confirmation_unsaved_changes", return_value=False
 )
@@ -386,6 +402,14 @@ def test_on_action_save_as_when_error(
     qtbot.waitUntil(lambda: view.on_saving_finished.called is True)
     view.on_saving_finished.assert_called_once_with(filename, ["foo"])
     view.cancel_active_modes.assert_called_once_with()
+
+
+def test_on_saving_finished_when_canceled_stays_unsaved(view, item):
+    view.undo_stack.push(commands.InsertItems(view.scene, [item]))
+    view.worker = MagicMock(canceled=True)
+    view.on_saving_finished("new.bee", [])
+    assert view.undo_stack.isClean() is False
+    assert view.filename is None
 
 
 def test_on_action_save(view, qtbot, imgfilename3x3, tmpdir):
@@ -840,6 +864,21 @@ def test_on_selection_changed_updates_grayscale_action(view):
     actions.actions["grayscale"].qaction.setChecked(False)
     item.setSelected(True)
     assert actions.actions["grayscale"].qaction.isChecked() is True
+
+
+def test_on_selection_changed_doesnt_change_grayscale_of_selected_items(view):
+    color = BeePixmapItem(QtGui.QImage(10, 10, QtGui.QImage.Format.Format_RGB32))
+    gray = BeePixmapItem(QtGui.QImage(10, 10, QtGui.QImage.Format.Format_RGB32))
+    gray.grayscale = True
+    view.scene.addItem(color)
+    view.scene.addItem(gray)
+    actions.actions["grayscale"].qaction.setChecked(False)
+    count = view.undo_stack.count()
+    color.setSelected(True)
+    gray.setSelected(True)
+    assert color.grayscale is False
+    assert gray.grayscale is True
+    assert view.undo_stack.count() == count
 
 
 def test_on_selection_changed_grayscale_action_ignores_textitem(view):

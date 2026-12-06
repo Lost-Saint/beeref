@@ -2,7 +2,12 @@ from unittest.mock import MagicMock, patch
 
 from PyQt6 import QtCore
 
-from beeref.__main__ import BeeRefMainWindow, main
+from beeref.__main__ import (
+    BeeRefMainWindow,
+    ErrorNotifier,
+    handle_uncaught_exception,
+    main,
+)
 from beeref.assets import BeeAssets
 from beeref.view import BeeGraphicsView
 
@@ -42,3 +47,32 @@ def test_main(startup_mock, args_mock, app_mock, qapp):
 
     args_mock.assert_called_once_with(with_check=True)
     startup_mock.assert_called()
+
+
+@patch("beeref.widgets.BeeNotification")
+@patch("PyQt6.QtWidgets.QApplication.quit")
+def test_handle_uncaught_exception_notifies_and_keeps_running(
+    quit_mock, notification_mock, main_window
+):
+    with patch("beeref.__main__.error_notifier", ErrorNotifier(main_window)):
+        handle_uncaught_exception(ZeroDivisionError, ZeroDivisionError("oops"), None)
+        handle_uncaught_exception(ValueError, ValueError("again"), None)
+    quit_mock.assert_not_called()
+    notification_mock.assert_called_once()
+    view, msg = notification_mock.call_args.args
+    assert view is main_window.view
+    assert "ZeroDivisionError: oops" in msg
+
+
+@patch("PyQt6.QtWidgets.QApplication.quit")
+def test_handle_uncaught_exception_quits_on_keyboard_interrupt(quit_mock, main_window):
+    with patch("beeref.__main__.error_notifier", ErrorNotifier(main_window)):
+        handle_uncaught_exception(KeyboardInterrupt, KeyboardInterrupt(), None)
+    quit_mock.assert_called_once_with()
+
+
+@patch("PyQt6.QtWidgets.QApplication.quit")
+def test_handle_uncaught_exception_quits_before_main_window_exists(quit_mock, qapp):
+    with patch("beeref.__main__.error_notifier", None):
+        handle_uncaught_exception(ValueError, ValueError("early"), None)
+    quit_mock.assert_called_once_with()

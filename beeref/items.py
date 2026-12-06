@@ -141,6 +141,7 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
 
     TYPE = "pixmap"
     CROP_HANDLE_SIZE = 15
+    MIN_CROP_SIZE = 1
     _grayscale_pixmap: QtGui.QPixmap | None
 
     def __init__(self, image, filename=None, **kwargs):
@@ -163,7 +164,10 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
         data = kwargs.pop("data", {})
         item.filename = item.filename or data.get("filename")
         if "crop" in data:
-            item.crop = QtCore.QRectF(*data["crop"])
+            crop = QtCore.QRectF(*data["crop"])
+            # Older versions could save an empty crop, hiding the image
+            if not crop.isEmpty():
+                item.crop = crop
         item.setOpacity(data.get("opacity", 1))
         item.grayscale = data.get("grayscale", False)
         return item
@@ -598,49 +602,42 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
         self.exit_crop_mode(confirm=self.crop_temp_rect.contains(event.pos()))
 
     def ensure_point_within_crop_bounds(self, point, handle):
-        """Returns the point, or the nearest point within the pixmap."""
+        """Returns the point, or the nearest point within the pixmap that
+        keeps the crop at least ``MIN_CROP_SIZE`` wide and high."""
 
-        if handle == self.crop_handle_topleft:
-            topleft = QtCore.QPointF(0, 0)
-            bottomright = self.crop_temp_rect.bottomRight()
-        if handle == self.crop_handle_bottomleft:
-            topleft = QtCore.QPointF(0, self.crop_temp_rect.top())
-            bottomright = QtCore.QPointF(
-                self.crop_temp_rect.right(), self.pixmap().size().height()
-            )
-        if handle == self.crop_handle_bottomright:
-            topleft = self.crop_temp_rect.topLeft()
-            bottomright = QtCore.QPointF(
-                self.pixmap().size().width(), self.pixmap().size().height()
-            )
-        if handle == self.crop_handle_topright:
-            topleft = QtCore.QPointF(self.crop_temp_rect.left(), 0)
-            bottomright = QtCore.QPointF(
-                self.pixmap().size().width(), self.crop_temp_rect.bottom()
-            )
-        if handle == self.crop_edge_top:
-            topleft = QtCore.QPointF(0, 0)
-            bottomright = QtCore.QPointF(
-                self.pixmap().size().width(), self.crop_temp_rect.bottom()
-            )
-        if handle == self.crop_edge_bottom:
-            topleft = QtCore.QPointF(0, self.crop_temp_rect.top())
-            bottomright = QtCore.QPointF(
-                self.pixmap().size().width(), self.pixmap().size().height()
-            )
-        if handle == self.crop_edge_left:
-            topleft = QtCore.QPointF(0, 0)
-            bottomright = QtCore.QPointF(
-                self.crop_temp_rect.right(), self.pixmap().size().height()
-            )
-        if handle == self.crop_edge_right:
-            topleft = QtCore.QPointF(self.crop_temp_rect.left(), 0)
-            bottomright = QtCore.QPointF(
-                self.pixmap().size().width(), self.pixmap().size().height()
-            )
+        rect = self.crop_temp_rect
+        width = self.pixmap().size().width()
+        height = self.pixmap().size().height()
+        gap = self.MIN_CROP_SIZE
+        left, top, right, bottom = 0, 0, width, height
 
-        point.setX(min(bottomright.x(), max(topleft.x(), point.x())))
-        point.setY(min(bottomright.y(), max(topleft.y(), point.y())))
+        if handle in (
+            self.crop_handle_topleft,
+            self.crop_handle_bottomleft,
+            self.crop_edge_left,
+        ):
+            right = rect.right() - gap
+        if handle in (
+            self.crop_handle_topright,
+            self.crop_handle_bottomright,
+            self.crop_edge_right,
+        ):
+            left = rect.left() + gap
+        if handle in (
+            self.crop_handle_topleft,
+            self.crop_handle_topright,
+            self.crop_edge_top,
+        ):
+            bottom = rect.bottom() - gap
+        if handle in (
+            self.crop_handle_bottomleft,
+            self.crop_handle_bottomright,
+            self.crop_edge_bottom,
+        ):
+            top = rect.top() + gap
+
+        point.setX(min(right, max(left, point.x())))
+        point.setY(min(bottom, max(top, point.y())))
 
         return point
 
@@ -881,8 +878,14 @@ type BeeItem = BeePixmapItem | BeeTextItem | BeeErrorItem
 
 # Items that are saved to bee files. Error items keep their original
 # save_id in ``original_save_id`` instead.
-type UserItem = BeePixmapItem | BeeTextItem
+type SavedItem = BeePixmapItem | BeeTextItem
 
 
-def is_user_item(item: QtWidgets.QGraphicsItem) -> TypeIs[UserItem]:
+def is_saved_item(item: QtWidgets.QGraphicsItem) -> TypeIs[SavedItem]:
     return hasattr(item, "save_id")
+
+
+def is_user_item(item: QtWidgets.QGraphicsItem) -> TypeIs[BeeItem]:
+    """Items the user put on the canvas, as opposed to selection outlines
+    and other UI items."""
+    return isinstance(item, BeePixmapItem | BeeTextItem | BeeErrorItem)
