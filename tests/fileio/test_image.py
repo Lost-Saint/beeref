@@ -98,6 +98,7 @@ def test_load_image_loads_from_existing_web_url(view, imgdata3x3):
     img, filename = load_image(QtCore.QUrl(url))
     assert img.isNull() is False
     assert filename == url
+    assert httpretty.last_request().headers["User-Agent"].startswith("BeeRef/")
 
 
 @httpretty.activate

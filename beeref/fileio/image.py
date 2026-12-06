@@ -9,6 +9,8 @@ lazy import exif
 lazy from lxml import etree
 lazy from plum.exceptions import UnpackError
 
+from beeref import constants
+
 logger = logging.getLogger(__name__)
 
 
@@ -65,6 +67,13 @@ def exif_rotated_image(path: str | None = None) -> QtGui.QImage:
     return img
 
 
+def urlopen(url: str):
+    # Some sites (e.g. Wikimedia, ArtStation) refuse Python's default
+    # user agent
+    headers = {"User-Agent": f"{constants.APPNAME}/{constants.VERSION}"}
+    return request.urlopen(request.Request(url, headers=headers))
+
+
 def load_image(path: str | QtCore.QUrl) -> tuple[QtGui.QImage, str]:
     if isinstance(path, str):
         path = os.path.normpath(path)
@@ -78,14 +87,14 @@ def load_image(path: str | QtCore.QUrl) -> tuple[QtGui.QImage, str]:
     img = exif_rotated_image()
     if domain == "pinterest.com":
         try:
-            page_data = request.urlopen(url).read()
+            page_data = urlopen(url).read()
             img_element = etree.HTML(page_data).find(".//img")
             if img_element is not None and (src := img_element.get("src")):
                 url = src
         except Exception as e:  # noqa: BLE001
             logger.debug(f"Pinterest image download failed: {e}")
     try:
-        imgdata = request.urlopen(url).read()
+        imgdata = urlopen(url).read()
     except URLError as e:
         logger.debug(f"Downloading image failed: {e.reason}")
     else:

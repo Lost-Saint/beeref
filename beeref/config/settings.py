@@ -127,6 +127,11 @@ class BeeSettings(QtCore.QSettings):
                 "cast": int,
                 "validate": lambda x: 0 <= x <= 200,
             },
+            "Items/grid_size": {
+                "default": 50,
+                "cast": int,
+                "validate": lambda x: 1 <= x <= 1000,
+            },
             "Items/arrange_default": {
                 "default": "optimal",
                 "validate": lambda x: (

@@ -54,6 +54,9 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         self.edit_item: BeeTextItem | None = None
         self.crop_item: BeePixmapItem | None = None
         self.settings = BeeSettings()
+        self.snap_to_grid = False
+        self.move_start_positions: dict[QtWidgets.QGraphicsItem, QtCore.QPointF] = {}
+        self.internal_clipboard: list[BeeItem] = []
         self.clear()
         self._clear_ongoing = False
 
@@ -65,7 +68,6 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
     def clear(self):
         self._clear_ongoing = True
         super().clear()
-        self.internal_clipboard = []
         self.rubberband_item = RubberbandItem()
         self.multi_select_item = MultiSelectItem()
         self._clear_ongoing = False
@@ -97,9 +99,11 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
             self.crop_item.exit_crop_mode(confirm=False)
 
     def copy_selection_to_internal_clipboard(self):
-        self.internal_clipboard = []
-        for item in self.selectedItems(user_only=True):
-            self.internal_clipboard.append(item)
+        # Copy now, so that the clipboard survives a new scene and
+        # later changes to the items don't change what gets pasted
+        self.internal_clipboard = [
+            item.create_copy() for item in self.selectedItems(user_only=True)
+        ]
 
     def paste_from_internal_clipboard(self, position: QtCore.QPointF):
         copies = []
@@ -393,6 +397,10 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
                 self.active_mode = self.RUBBERBAND_MODE
 
         super().mousePressEvent(event)
+        if self.active_mode == self.MOVE_MODE:
+            self.move_start_positions = {
+                item: item.pos() for item in self.selectedItems()
+            }
 
     def mouseDoubleClickEvent(self, event):
         self.cancel_active_modes()
@@ -420,18 +428,18 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
             self.setSelectionArea(self.rubberband_item.shape())
             self.view.reset_previous_transform()
         super().mouseMoveEvent(event)
+        # Holding Ctrl inverts the snapping setting, like in most apps
+        ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+        if self.is_moving_selection() and self.snap_to_grid != ctrl:
+            self.snap_selection_to_grid()
 
     def mouseReleaseEvent(self, event):
         if self.active_mode == self.RUBBERBAND_MODE:
             self.end_rubberband_mode()
-        if (
-            self.active_mode == self.MOVE_MODE
-            and self.has_selection()
-            and self.multi_select_item.active_mode is None
-        ):
+        if self.is_moving_selection():
             first = self.selectedItems()[0]
-            if isinstance(first, SelectableMixin) and first.active_mode is None:
-                delta = event.scenePos() - self.event_start
+            if (start := self.move_start_positions.get(first)) is not None:
+                delta = first.pos() - start
                 if not delta.isNull():
                     self.undo_stack.push(
                         commands.MoveItemsBy(
@@ -439,7 +447,53 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
                         )
                     )
         self.active_mode = None
+        self.move_start_positions = {}
         super().mouseReleaseEvent(event)
+
+    def is_moving_selection(self) -> bool:
+        """Whether the user is dragging the selected items (as opposed to
+        scaling, rotating, cropping, etc.)."""
+
+        if (
+            self.active_mode != self.MOVE_MODE
+            or not self.has_selection()
+            or self.multi_select_item.active_mode is not None
+        ):
+            return False
+        first = self.selectedItems()[0]
+        return isinstance(first, SelectableMixin) and first.active_mode is None
+
+    def snap_selection_to_grid(self):
+        """Moves the selected items together so that the top left corner of
+        their bounding rect lies on the grid."""
+
+        size = self.settings.valueOrDefault("Items/grid_size")
+        corner = self.itemsBoundingRect(selection_only=True).topLeft()
+        snapped = QtCore.QPointF(
+            round(corner.x() / size) * size, round(corner.y() / size) * size
+        )
+        offset = snapped - corner
+        for item in self.selectedItems():
+            item.moveBy(offset.x(), offset.y())
+
+    def images_in_reading_order(self) -> list[BeePixmapItem]:
+        """Returns all images row by row from top to bottom, each row from
+        left to right."""
+
+        # Not sceneBoundingRect, which includes the selection handles
+        rects = {
+            image: self.itemsBoundingRect(items=[image])
+            for image in self.items_by_type(BeePixmapItem)
+        }
+        rows: list[list[BeePixmapItem]] = []
+        for image in sorted(rects, key=lambda image: rects[image].top()):
+            # An image belongs to the current row if it starts above the
+            # middle of the row's topmost image
+            if rows and rects[image].top() < rects[rows[-1][0]].center().y():
+                rows[-1].append(image)
+            else:
+                rows.append([image])
+        return [*sorted(row, key=lambda image: rects[image].left()) for row in rows]
 
     @overload
     def selectedItems(self, user_only: Literal[True]) -> list[BeeItem]: ...

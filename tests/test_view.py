@@ -89,7 +89,7 @@ def test_clear_scene(view, item):
 
     view.clear_scene()
     assert not view.scene.items()
-    assert view.scene.internal_clipboard == []
+    assert view.scene.internal_clipboard == [item]
     assert view.transform().isIdentity()
     assert view.filename is None
     view.undo_stack.clear.assert_called_once_with()
@@ -613,26 +613,154 @@ def test_on_action_export_images_file_exists_canceled(
     assert imgfilename.read_text() == "foo"
 
 
-@patch(
-    "beeref.view.BeeGraphicsView.get_confirmation_unsaved_changes", return_value=False
-)
 @patch("beeref.__main__.BeeRefApplication.quit")
-def test_on_action_quit_when_unsaved_changes_not_confirmed(
-    quit_mock, confirm_mock, view
-):
+def test_on_action_quit(quit_mock, view):
     view.on_action_quit()
-    confirm_mock.assert_called_once()
-    quit_mock.assert_not_called()
-
-
-@patch(
-    "beeref.view.BeeGraphicsView.get_confirmation_unsaved_changes", return_value=True
-)
-@patch("beeref.__main__.BeeRefApplication.quit")
-def test_on_action_quit_when_unsaved_changes_confirmed(quit_mock, confirm_mock, view):
-    view.on_action_quit()
-    confirm_mock.assert_called_once()
     quit_mock.assert_called_once_with()
+
+
+def _add_images(view, count):
+    images = []
+    for i in range(count):
+        item = BeePixmapItem(QtGui.QImage(10, 10, QtGui.QImage.Format.Format_RGB32))
+        item.setPos(i * 20, 0)
+        view.scene.addItem(item)
+        images.append(item)
+    return images
+
+
+@patch("beeref.view.BeeGraphicsView.fit_rect")
+def test_on_action_next_image_without_selection_selects_first(fit_mock, view):
+    first, _ = _add_images(view, 2)
+    view.on_action_next_image()
+    assert view.scene.selectedItems(user_only=True) == [first]
+    fit_mock.assert_called_once_with(QtCore.QRectF(0, 0, 10, 10))
+
+
+@patch("beeref.view.BeeGraphicsView.fit_rect")
+def test_on_action_previous_image_without_selection_selects_last(fit_mock, view):
+    _, last = _add_images(view, 2)
+    view.on_action_previous_image()
+    assert view.scene.selectedItems(user_only=True) == [last]
+
+
+@patch("beeref.view.BeeGraphicsView.fit_rect")
+def test_on_action_next_image_wraps_around(fit_mock, view):
+    first, second = _add_images(view, 2)
+    second.setSelected(True)
+    view.on_action_next_image()
+    assert view.scene.selectedItems(user_only=True) == [first]
+
+
+@patch("beeref.view.BeeGraphicsView.fit_rect")
+def test_on_action_previous_image_from_multi_selection(fit_mock, view):
+    first, second, third = _add_images(view, 3)
+    second.setSelected(True)
+    third.setSelected(True)
+    view.on_action_previous_image()
+    assert view.scene.selectedItems(user_only=True) == [first]
+
+
+def test_on_action_next_image_when_no_images(view):
+    view.scene.addItem(BeeTextItem("foo"))
+    view.on_action_next_image()
+    assert view.scene.selectedItems(user_only=True) == []
+
+
+def test_arrow_keys_edit_text_instead_of_switching_images(qtbot, view):
+    image = _add_images(view, 1)[0]
+    text = BeeTextItem("foo")
+    view.scene.addItem(text)
+    text.setSelected(True)
+    text.enter_edit_mode()
+    cursor = text.textCursor()
+    cursor.movePosition(QtGui.QTextCursor.MoveOperation.End)
+    text.setTextCursor(cursor)
+    view.setFocus()
+    text.setFocus()
+
+    qtbot.keyClick(view, Qt.Key.Key_Left)
+    assert image.isSelected() is False
+    assert text.edit_mode is True
+    assert text.textCursor().position() == 2
+
+
+def _edit_text(view, text="foo"):
+    item = BeeTextItem(text)
+    view.scene.addItem(item)
+    item.setSelected(True)
+    item.enter_edit_mode()
+    view.setFocus()
+    item.setFocus()
+    return item
+
+
+def test_escape_cancels_text_editing_and_keeps_selection(qtbot, view):
+    item = _edit_text(view)
+    item.setPlainText("changed")
+    qtbot.keyClick(view, Qt.Key.Key_Escape)
+    assert item.edit_mode is False
+    assert item.toPlainText() == "foo"
+    assert item.isSelected() is True
+
+
+def test_escape_cancels_crop_mode_and_keeps_selection(qtbot, view, item):
+    view.scene.addItem(item)
+    item.setSelected(True)
+    item.enter_crop_mode()
+    view.setFocus()
+    qtbot.keyClick(view, Qt.Key.Key_Escape)
+    assert item.crop_mode is False
+    assert item.isSelected() is True
+
+
+def test_escape_cancels_sample_color_mode_and_keeps_selection(qtbot, view, item):
+    view.scene.addItem(item)
+    item.setSelected(True)
+    view.on_action_sample_color()
+    view.setFocus()
+    qtbot.keyClick(view, Qt.Key.Key_Escape)
+    assert view.active_mode is None
+    assert item.isSelected() is True
+
+
+def test_escape_deselects(qtbot, view, item):
+    view.scene.addItem(item)
+    item.setSelected(True)
+    view.setFocus()
+    qtbot.keyClick(view, Qt.Key.Key_Escape)
+    assert item.isSelected() is False
+
+
+def test_single_key_shortcuts_type_into_text(qtbot, view):
+    item = _edit_text(view, "x")
+    for key in (Qt.Key.Key_G, Qt.Key.Key_Space, Qt.Key.Key_F):
+        qtbot.keyClick(view, key)
+    assert item.toPlainText() == "g fx"
+
+
+@patch("beeref.widgets.BeeNotification")
+def test_on_action_show_filename(notification_mock, view, item):
+    item.filename = "/images/foo.png"
+    view.scene.addItem(item)
+    item.setSelected(True)
+    view.on_action_show_filename()
+    notification_mock.assert_called_once_with(view, "/images/foo.png")
+
+
+@patch("beeref.widgets.BeeNotification")
+def test_on_action_show_filename_when_no_filename(notification_mock, view, item):
+    view.scene.addItem(item)
+    item.setSelected(True)
+    view.on_action_show_filename()
+    notification_mock.assert_called_once_with(view, "This image has no filename")
+
+
+def test_on_action_snap_to_grid(view):
+    view.on_action_snap_to_grid(True)
+    assert view.scene.snap_to_grid is True
+    view.on_action_snap_to_grid(False)
+    assert view.scene.snap_to_grid is False
 
 
 @patch("beeref.widgets.settings.SettingsDialog.show")
@@ -744,8 +872,9 @@ def test_on_action_copy_image(clipboard_mock, view, imgfilename3x3):
     view.on_action_copy()
 
     clipboard_mock.return_value.setPixmap.assert_called_once()
-    assert view.scene.internal_clipboard == [item]
-    assert mimedata.data("beeref/items") == b"1"
+    assert len(view.scene.internal_clipboard) == 1
+    assert view.scene.internal_clipboard[0] is not item
+    assert mimedata.data("beeref/items") == str(os.getpid()).encode()
     view.cancel_active_modes.assert_called_once_with()
 
 
@@ -760,8 +889,9 @@ def test_on_action_copy_text(clipboard_mock, view, imgfilename3x3):
     view.on_action_copy()
 
     clipboard_mock.return_value.setText.assert_called_once_with("foo bar")
-    assert view.scene.internal_clipboard == [item]
-    assert mimedata.data("beeref/items") == b"1"
+    assert len(view.scene.internal_clipboard) == 1
+    assert view.scene.internal_clipboard[0] is not item
+    assert mimedata.data("beeref/items") == str(os.getpid()).encode()
     view.cancel_active_modes.assert_called_once_with()
 
 
@@ -801,7 +931,7 @@ def test_on_action_paste_external_existing_scene(
 @patch("PyQt6.QtGui.QClipboard.mimeData")
 def test_on_action_paste_internal(mimedata_mock, clear_mock, view):
     mimedata = QtCore.QMimeData()
-    mimedata.setData("beeref/items", QtCore.QByteArray.number(1))
+    mimedata.setData("beeref/items", QtCore.QByteArray.number(os.getpid()))
     mimedata_mock.return_value = mimedata
     item = BeePixmapItem(QtGui.QImage())
     view.scene.internal_clipboard = [item]

@@ -1,3 +1,40 @@
+# 0.3.5-dev (unreleased)
+
+## Added
+
+- Snap to grid when moving images (Arrange -> Snap to Grid, G).
+  Hold Ctrl while moving to turn snapping on or off temporarily. The
+  grid size can be changed in Settings -> Images & Items (#129)
+- Switch between images with the Right and Left arrow keys
+  (View -> Next Image / Previous Image). Images go row by row, from
+  top left to bottom right, and each one is zoomed to fit (#80, #116)
+- Show the filename of the selected image (Images -> Show Filename,
+  F) (idea by g-rix)
+
+## Changed
+
+- Default keyboard shortcuts now match PureRef where both apps have
+  the same action, so switching between them is easy. The previous
+  BeeRef shortcut stays as the alternative wherever possible. Notable
+  changes: G now toggles Snap to Grid and Grayscale moved to Alt+G,
+  Esc deselects (Deselect All was Ctrl+Shift+A, which is now Always On
+  Top), Space fits the selection, Ctrl+Space fits the scene, Up/Down
+  raise/lower items. Custom shortcuts are kept. See Settings ->
+  Keyboard & Mouse for all shortcuts
+
+## Fixed
+
+- Closing the window (title bar, Dock) now asks about unsaved
+  changes too, not only File -> Quit (#122, found by g-rix)
+- Copying several images and pasting them into a new scene pasted
+  only one image (#85). Pasting also no longer brings back items
+  copied earlier in the same window after copying in another BeeRef
+  window
+- Dragging in images from sites that refuse unknown downloaders, such
+  as Wikimedia and ArtStation, now works (#142, found by g-rix)
+- Quitting with images selected no longer logs an error (found by
+  g-rix)
+
 # 0.3.4 - 2026-12-06
 
 ## Added

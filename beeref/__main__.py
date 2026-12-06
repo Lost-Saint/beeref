@@ -47,6 +47,12 @@ class BeeRefMainWindow(QtWidgets.QMainWindow):
         self.show()
 
     def closeEvent(self, event):
+        if not self.view.get_confirmation_unsaved_changes(
+            "There are unsaved changes. Are you sure you want to quit?"
+        ):
+            event.ignore()
+            return
+        logger.info("User quit. Exiting...")
         geom = self.saveGeometry()
         self.view.settings.setValue("MainWindow/geometry", geom)
         event.accept()
@@ -146,6 +152,9 @@ def main():
         safe_timer(50, lambda: None)
 
         app.exec()
+        # Deleting the scene deselects its items, which would call
+        # into the view while it's being torn down
+        bee.view.scene.blockSignals(True)
         error_notifier = None
         del bee
         del app

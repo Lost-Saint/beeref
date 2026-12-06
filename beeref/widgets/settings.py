@@ -162,6 +162,14 @@ class ArrangeGapWidget(IntegerGroup):
     MAX = 200
 
 
+class GridSizeWidget(IntegerGroup):
+    TITLE = "Grid Size:"
+    HELPTEXT = "The grid spacing when moving items with Arrange -> Snap to Grid."
+    KEY = "Items/grid_size"
+    MIN = 1
+    MAX = 1000
+
+
 class AllocationLimitWidget(IntegerGroup):
     TITLE = "Maximum Image Size:"
     HELPTEXT = (
@@ -203,6 +211,7 @@ class SettingsDialog(QtWidgets.QDialog):
         items_layout.addWidget(AllocationLimitWidget(), 0, 1)
         items_layout.addWidget(ArrangeGapWidget(), 1, 0)
         items_layout.addWidget(ArrangeDefaultWidget(), 1, 1)
+        items_layout.addWidget(GridSizeWidget(), 2, 0)
         tabs.addTab(items, "&Images && Items")
 
         layout = QtWidgets.QVBoxLayout()

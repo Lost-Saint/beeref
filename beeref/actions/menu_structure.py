@@ -55,6 +55,8 @@ menu_structure: list[Menu] = [
         "items": [
             "fit_scene",
             "fit_selection",
+            "next_image",
+            "previous_image",
             MENU_SEPARATOR,
             "fullscreen",
             "always_on_top",
@@ -101,6 +103,8 @@ menu_structure: list[Menu] = [
             "arrange_horizontal",
             "arrange_vertical",
             "arrange_square",
+            MENU_SEPARATOR,
+            "snap_to_grid",
         ],
     },
     {
@@ -109,6 +113,7 @@ menu_structure: list[Menu] = [
             "change_opacity",
             "grayscale",
             MENU_SEPARATOR,
+            "show_filename",
             "show_color_gamut",
             "sample_color",
         ],

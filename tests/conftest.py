@@ -69,7 +69,14 @@ def main_window(qtbot):
 
     app = QtWidgets.QApplication.instance()
     main = BeeRefMainWindow(app)
-    qtbot.addWidget(main)
+
+    def prepare_close(window):
+        # Like main(): no unsaved changes dialog, and no selection
+        # signals from the scene while it gets deleted
+        window.view.get_confirmation_unsaved_changes = lambda msg: True
+        window.view.scene.blockSignals(True)
+
+    qtbot.addWidget(main, before_close_func=prepare_close)
     yield main
 
 

@@ -10,7 +10,7 @@ include = ["beeref*"]
 
 [project]
 name = "BeeRef"
-version = "0.3.4"
+version = "0.3.5-dev"
 description = "A simple reference image viewer"
 readme = "README.md"
 license = "LicenseRef-GLWTS"

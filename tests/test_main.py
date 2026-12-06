@@ -1,6 +1,6 @@
 from unittest.mock import MagicMock, patch
 
-from PyQt6 import QtCore
+from PyQt6 import QtCore, QtGui
 
 from beeref.__main__ import (
     BeeRefMainWindow,
@@ -30,6 +30,27 @@ def test_beerefapplication_fileopenevent(open_mock, qapp, main_window):
     event.file.return_value = "test.bee"
     assert qapp.event(event) is True
     open_mock.assert_called_once_with("test.bee")
+
+
+@patch(
+    "beeref.view.BeeGraphicsView.get_confirmation_unsaved_changes", return_value=False
+)
+def test_close_when_unsaved_changes_not_confirmed(confirm_mock, main_window):
+    event = QtGui.QCloseEvent()
+    main_window.closeEvent(event)
+    confirm_mock.assert_called_once()
+    assert event.isAccepted() is False
+
+
+@patch(
+    "beeref.view.BeeGraphicsView.get_confirmation_unsaved_changes", return_value=True
+)
+def test_close_when_unsaved_changes_confirmed(confirm_mock, main_window):
+    event = QtGui.QCloseEvent()
+    main_window.closeEvent(event)
+    confirm_mock.assert_called_once()
+    assert event.isAccepted() is True
+    assert main_window.view.settings.value("MainWindow/geometry")
 
 
 @patch("beeref.__main__.BeeRefApplication")

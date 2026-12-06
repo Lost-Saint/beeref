@@ -239,6 +239,31 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
     def on_action_fit_selection(self):
         self.fit_rect(self.scene.itemsBoundingRect(selection_only=True))
 
+    def on_action_next_image(self):
+        self.select_and_fit_image(step=1)
+
+    def on_action_previous_image(self):
+        self.select_and_fit_image(step=-1)
+
+    def select_and_fit_image(self, step: int):
+        """Selects the next (step=1) or previous (step=-1) image in reading
+        order after the currently selected one, and fits it into the view."""
+
+        images = self.scene.images_in_reading_order()
+        if not images:
+            return
+        current = next((i for i, img in enumerate(images) if img.isSelected()), None)
+        if current is None:
+            index = 0 if step > 0 else -1
+        else:
+            index = (current + step) % len(images)
+        self.scene.deselect_all_items()
+        images[index].setSelected(True)
+        self.fit_rect(self.scene.itemsBoundingRect(items=[images[index]]))
+
+    def on_action_snap_to_grid(self, checked):
+        self.scene.snap_to_grid = checked
+
     def on_action_fullscreen(self, checked):
         if checked:
             self.main_window.showFullScreen()
@@ -387,6 +412,13 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
         self.undo_stack.push(
             commands.ResetTransforms(self.scene.selectedItems(user_only=True))
         )
+
+    def on_action_show_filename(self):
+        item = self.scene.selectedItems(user_only=True)[0]
+        if isinstance(item, BeePixmapItem) and item.filename:
+            widgets.BeeNotification(self, item.filename)
+        else:
+            widgets.BeeNotification(self, "This image has no filename")
 
     def on_action_show_color_gamut(self):
         widgets.color_gamut.GamutDialog(self, self.scene.selectedItems()[0])
@@ -579,12 +611,8 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
             self.worker.start()
 
     def on_action_quit(self):
-        confirm = self.get_confirmation_unsaved_changes(
-            "There are unsaved changes. Are you sure you want to quit?"
-        )
-        if confirm:
-            logger.info("User quit. Exiting...")
-            self.app.quit()
+        # Closes the window first, which asks about unsaved changes
+        self.app.quit()
 
     def on_action_settings(self):
         widgets.settings.SettingsDialog(self)
@@ -689,9 +717,10 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
         self.scene.copy_selection_to_internal_clipboard()
 
         # We set a marker for ourselves in the global clipboard so
-        # that we know to look up the internal clipboard when pasting:
+        # that we know to look up the internal clipboard when pasting.
+        # Another BeeRef process has its own internal clipboard.
         if mimedata := clipboard().mimeData():
-            mimedata.setData("beeref/items", QtCore.QByteArray.number(len(items)))
+            mimedata.setData("beeref/items", QtCore.QByteArray.number(os.getpid()))
 
     def on_action_paste(self):
         self.cancel_active_modes()
@@ -703,9 +732,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
         mimedata = cb.mimeData()
         data = mimedata.data("beeref/items") if mimedata else QtCore.QByteArray()
         logger.debug(f"Custom data in clipboard: {data}")
-        if data and self.scene.internal_clipboard:
-            # Checking that internal clipboard exists since the user
-            # may have opened a new scene since copying.
+        if data == QtCore.QByteArray.number(os.getpid()):
             self.scene.paste_from_internal_clipboard(pos)
             return
 
@@ -971,6 +998,21 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
         super().resizeEvent(event)
         self.recalc_scene_rect()
         self.welcome_overlay.resize(self.size())
+
+    def event(self, event):
+        if (
+            event.type() == QtCore.QEvent.Type.ShortcutOverride
+            and event.key() == Qt.Key.Key_Escape
+            and (
+                self.scene.edit_item
+                or self.scene.crop_item
+                or self.active_mode == self.SAMPLE_COLOR_MODE
+            )
+        ):
+            # Esc cancels the current mode instead of triggering its shortcut
+            event.accept()
+            return True
+        return super().event(event)
 
     def keyPressEvent(self, event):
         if self.keyPressEventMainControls(event):

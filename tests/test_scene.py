@@ -38,9 +38,25 @@ def test_copy_selection_to_internal_clipboard(view):
     item3 = BeePixmapItem(QtGui.QImage())
     view.scene.addItem(item3)
 
+    item1.setScale(2)
+    item2.setScale(3)
+
     view.scene.copy_selection_to_internal_clipboard()
-    assert set(view.scene.internal_clipboard) == {item1, item2}
+    clipboard = view.scene.internal_clipboard
+    assert sorted(item.scale() for item in clipboard) == [2, 3]
+    assert not {item1, item2} & set(clipboard)
     assert set(view.scene.items_for_save()) == {item1, item2, item3}
+
+
+def test_internal_clipboard_keeps_copied_state(view):
+    item = BeePixmapItem(QtGui.QImage())
+    view.scene.addItem(item)
+    item.setSelected(True)
+    view.scene.copy_selection_to_internal_clipboard()
+    item.setScale(5)
+    view.scene.clear()
+
+    assert view.scene.internal_clipboard[0].scale() == 1
 
 
 def test_paste_from_internal_clipboard(view):
@@ -1102,7 +1118,8 @@ def test_mouse_release_event_when_move_active(mouse_mock, view, item):
     item.setSelected(True)
     event = MagicMock(scenePos=MagicMock(return_value=QtCore.QPoint(10, 20)))
     view.scene.active_mode = view.scene.MOVE_MODE
-    view.scene.event_start = QtCore.QPoint(0, 0)
+    view.scene.move_start_positions = {item: QtCore.QPointF(0, 0)}
+    item.setPos(10, 20)
     view.scene.undo_stack = MagicMock(push=MagicMock())
 
     view.scene.mouseReleaseEvent(event)
@@ -1472,3 +1489,88 @@ def test_add_queued_items_ignores_unknown_type(view):
     assert len(view.scene.items()) == 1
     item = view.scene.items()[0]
     assert item.toPlainText() == "Item of unknown type: foo"
+
+
+def _start_move(view, *items):
+    for item in items:
+        view.scene.addItem(item)
+        item.setSelected(True)
+    view.scene.active_mode = view.scene.MOVE_MODE
+    view.scene.move_start_positions = {item: item.pos() for item in items}
+
+
+@pytest.mark.parametrize(
+    ("snap_to_grid", "modifiers", "expected"),
+    [
+        (True, Qt.KeyboardModifier.NoModifier, (50, 0)),
+        (True, Qt.KeyboardModifier.ControlModifier, (33, 17)),
+        (False, Qt.KeyboardModifier.NoModifier, (33, 17)),
+        (False, Qt.KeyboardModifier.ControlModifier, (50, 0)),
+    ],
+)
+@patch("PyQt6.QtWidgets.QGraphicsScene.mouseMoveEvent")
+def test_mouse_move_event_snaps_to_grid(
+    mouse_mock, snap_to_grid, modifiers, expected, view, item
+):
+    _start_move(view, item)
+    item.setPos(33, 17)  # Where Qt moved it
+    view.scene.snap_to_grid = snap_to_grid
+    event = MagicMock(modifiers=MagicMock(return_value=modifiers))
+
+    view.scene.mouseMoveEvent(event)
+    assert item.pos() == QtCore.QPointF(*expected)
+
+
+@patch("PyQt6.QtWidgets.QGraphicsScene.mouseMoveEvent")
+def test_mouse_move_event_doesnt_snap_when_scaling(mouse_mock, view, item):
+    _start_move(view, item)
+    item.active_mode = item.SCALE_MODE
+    item.setPos(33, 17)
+    view.scene.snap_to_grid = True
+    event = MagicMock(modifiers=MagicMock(return_value=Qt.KeyboardModifier.NoModifier))
+
+    view.scene.mouseMoveEvent(event)
+    assert item.pos() == QtCore.QPointF(33, 17)
+
+
+def test_snap_selection_to_grid_moves_selection_together(settings, view):
+    settings.setValue("Items/grid_size", 10)
+    item1 = BeePixmapItem(QtGui.QImage(5, 5, QtGui.QImage.Format.Format_RGB32))
+    item2 = BeePixmapItem(QtGui.QImage(5, 5, QtGui.QImage.Format.Format_RGB32))
+    _start_move(view, item1, item2)
+    item1.setPos(14, 27)
+    item2.setPos(31, 8)
+
+    view.scene.snap_selection_to_grid()
+    # Bounding rect's corner (14, 8) snaps to (10, 10)
+    assert item1.pos() == QtCore.QPointF(10, 29)
+    assert item2.pos() == QtCore.QPointF(27, 10)
+
+
+@patch("PyQt6.QtWidgets.QGraphicsScene.mouseReleaseEvent")
+def test_mouse_release_event_after_snapping_undoes_actual_move(mouse_mock, view, item):
+    _start_move(view, item)
+    item.setPos(50, 0)
+    event = MagicMock(scenePos=MagicMock(return_value=QtCore.QPointF(33, 17)))
+
+    view.scene.mouseReleaseEvent(event)
+    view.undo_stack.undo()
+    assert item.pos() == QtCore.QPointF(0, 0)
+    assert view.scene.move_start_positions == {}
+
+
+def test_images_in_reading_order(view):
+    def image_at(x, y, height=10):
+        img = QtGui.QImage(10, height, QtGui.QImage.Format.Format_RGB32)
+        item = BeePixmapItem(img)
+        item.setPos(x, y)
+        view.scene.addItem(item)
+        return item
+
+    second = image_at(20, 3)
+    first = image_at(0, 0)
+    fourth = image_at(15, 30)
+    third = image_at(0, 12, height=30)
+    view.scene.addItem(BeeTextItem("not an image"))
+
+    assert view.scene.images_in_reading_order() == [first, second, third, fourth]
