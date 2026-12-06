@@ -2,9 +2,16 @@ import re
 from collections import OrderedDict
 from collections.abc import Mapping
 
-from PyQt6 import QtCore, QtGui
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 from beeref.constants import Color
+
+
+def clipboard() -> QtGui.QClipboard:
+    clipboard = QtWidgets.QApplication.clipboard()
+    if clipboard is None:
+        raise RuntimeError("Clipboard is unavailable without a QApplication")
+    return clipboard
 
 
 def create_palette_from_dict(conf: Mapping[str, Color]) -> QtGui.QPalette:

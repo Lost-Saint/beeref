@@ -1,9 +1,10 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from PyQt6 import QtCore, QtGui, QtWidgets
+from PyQt6 import QtCore, QtGui
 from PyQt6.QtCore import Qt
 
+from beeref import utils
 from beeref.items import BeePixmapItem, item_registry
 
 
@@ -450,7 +451,7 @@ def test_color_gamut_ignores_almost_transparent(qapp):
 
 
 def test_copy_to_clipboard(qapp, imgfilename3x3):
-    clipboard = QtWidgets.QApplication.clipboard()
+    clipboard = utils.clipboard()
     item = BeePixmapItem(QtGui.QImage(imgfilename3x3), "foo.png")
     item.copy_to_clipboard(clipboard)
     assert clipboard.pixmap().size() == item.pixmap().size()
@@ -930,7 +931,7 @@ def test_sample_color_in_greyscale_mode(qapp, view):
     item.grayscale = True
     view.scene.addItem(item)
     gray = item.sample_color_at(QtCore.QPointF(2, 2))
-    print(gray.red(), gray.green(), gray.blue(), gray.alpha())
+    assert gray is not None
     assert gray == QtGui.QColor(127, 127, 127)
 
 

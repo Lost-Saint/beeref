@@ -1,9 +1,10 @@
 from collections.abc import Sequence
 
-from PyQt6 import QtCore, QtGui
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 lazy from beeref.items import BeeItem, BeePixmapItem, BeeTextItem
 lazy from beeref.scene import BeeGraphicsScene
+lazy from beeref.selection import BaseItemMixin
 
 
 class InsertItems(QtGui.QUndoCommand):
@@ -65,7 +66,10 @@ class DeleteItems(QtGui.QUndoCommand):
 
 class MoveItemsBy(QtGui.QUndoCommand):
     def __init__(
-        self, items: Sequence[BeeItem], delta: QtCore.QPointF, ignore_first_redo=False
+        self,
+        items: Sequence[QtWidgets.QGraphicsItem],
+        delta: QtCore.QPointF,
+        ignore_first_redo=False,
     ):
         super().__init__("Move items")
         self.items = items
@@ -89,7 +93,7 @@ class ScaleItemsBy(QtGui.QUndoCommand):
 
     def __init__(
         self,
-        items: Sequence[BeeItem],
+        items: Sequence[BaseItemMixin],
         factor: float,
         anchor: QtCore.QPointF,
         ignore_first_redo=False,
@@ -117,7 +121,7 @@ class RotateItemsBy(QtGui.QUndoCommand):
 
     def __init__(
         self,
-        items: Sequence[BeeItem],
+        items: Sequence[BaseItemMixin],
         delta: float,
         anchor: QtCore.QPointF,
         ignore_first_redo=False,
@@ -165,7 +169,7 @@ class NormalizeItems(QtGui.QUndoCommand):
 
 class FlipItems(QtGui.QUndoCommand):
     def __init__(
-        self, items: Sequence[BeeItem], anchor: QtCore.QPointF, vertical: bool
+        self, items: Sequence[BaseItemMixin], anchor: QtCore.QPointF, vertical: bool
     ):
         super().__init__("Flip items")
         self.items = items

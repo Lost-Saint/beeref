@@ -9,10 +9,14 @@ from beeref.actions.menu_structure import MENU_SEPARATOR
 from beeref.utils import ActionList
 
 
-class FooWidget(QtWidgets.QWidget, ActionsMixin):
-    settings = MagicMock()
+class FooWidget(ActionsMixin, QtWidgets.QWidget):
     undo_stack = MagicMock()
     scene = MagicMock()
+
+    def __init__(self):
+        super().__init__()
+        self.settings_mock = MagicMock()
+        self.settings = self.settings_mock
 
     def on_foo(self):
         pass
@@ -137,7 +141,6 @@ def test_create_actions_checkable_checked_true(toggle_mock, trigger_mock, qapp):
 
 
 @patch.object(FooWidget, "on_foo")
-@patch.object(FooWidget, "settings")
 @patch("PyQt6.QtGui.QAction.toggled")
 @patch("beeref.actions.mixin.menu_structure", [{"menu": "Foo", "items": ["foo"]}])
 @patch(
@@ -154,13 +157,11 @@ def test_create_actions_checkable_checked_true(toggle_mock, trigger_mock, qapp):
         ]
     ),
 )
-def test_create_actions_checkable_with_settings(
-    toggle_mock, settings_mock, callback_mock, qapp
-):
+def test_create_actions_checkable_with_settings(toggle_mock, callback_mock, qapp):
     widget = FooWidget()
-    settings_mock.value.return_value = True
+    widget.settings_mock.value.return_value = True
     widget.build_menu_and_actions()
-    settings_mock.value.assert_called_once_with("foo/bar", False, type=bool)
+    widget.settings_mock.value.assert_called_once_with("foo/bar", False, type=bool)
     qaction = widget.actions()[0]
     assert qaction.isChecked() is True
     assert toggle_mock.connect.call_count == 2
@@ -317,7 +318,7 @@ def test_build_menu_and_actions_disables_actiongroups(qapp):
 def test_create_recent_files_more_than_10_files(kb_mock, triggered_mock, qapp):
     kb_mock.side_effect = lambda group, key, default: default
     widget = FooWidget()
-    widget.settings.get_recent_files.return_value = [
+    widget.settings_mock.get_recent_files.return_value = [
         os.path.abspath(f"{i}.bee") for i in range(15)
     ]
 
@@ -358,7 +359,7 @@ def test_create_recent_files_more_than_10_files(kb_mock, triggered_mock, qapp):
 def test_create_recent_files_fewer_files_than_10_files(kb_mock, triggered_mock, qapp):
     kb_mock.side_effect = lambda group, key, default: default
     widget = FooWidget()
-    widget.settings.get_recent_files.return_value = [
+    widget.settings_mock.get_recent_files.return_value = [
         os.path.abspath(f"{i}.bee") for i in range(5)
     ]
 
@@ -399,7 +400,7 @@ def test_create_recent_files_fewer_files_than_10_files(kb_mock, triggered_mock, 
 def test_create_recent_files_when_no_files(kb_mock, qapp):
     kb_mock.side_effect = lambda group, key, default: default
     widget = FooWidget()
-    widget.settings.get_recent_files.return_value = []
+    widget.settings_mock.get_recent_files.return_value = []
     widget.build_menu_and_actions()
     assert len(widget.actions()) == 0
     kb_mock.assert_not_called()
@@ -413,7 +414,7 @@ def test_create_recent_files_when_no_files(kb_mock, qapp):
 @patch("beeref.actions.mixin.actions", ActionList([]))
 def test_update_recent_files(triggered_mock, qapp):
     widget = FooWidget()
-    widget.settings.get_recent_files.return_value = [os.path.abspath("foo.bee")]
+    widget.settings_mock.get_recent_files.return_value = [os.path.abspath("foo.bee")]
 
     widget.build_menu_and_actions()
     triggered_mock.connect.reset_mock()
@@ -421,7 +422,7 @@ def test_update_recent_files(triggered_mock, qapp):
     qaction1 = widget.actions()[0]
     assert qaction1.text() == "foo.bee"
 
-    widget.settings.get_recent_files.return_value = [os.path.abspath("bar.bee")]
+    widget.settings_mock.get_recent_files.return_value = [os.path.abspath("bar.bee")]
     widget.update_menu_and_actions()
     triggered_mock.connect.assert_called()
     assert len(widget.actions()) == 1

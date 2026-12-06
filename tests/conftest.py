@@ -1,6 +1,6 @@
 import os.path
 import uuid
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from PyQt6 import QtGui, QtWidgets
@@ -13,9 +13,8 @@ def pytest_configure(config):
     #
     # This needs to be done before the application code is even loaded since
     # logging configuration happens on module level
-    import logging.config
 
-    logging.config.dictConfig = MagicMock
+    patch("logging.config.dictConfig").start()
 
 
 @pytest.fixture(autouse=True)

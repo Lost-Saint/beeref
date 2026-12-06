@@ -1,22 +1,28 @@
 import logging
 import logging.handlers
 import os.path
+from typing import cast
 
 from PyQt6 import QtCore
 
-logging.TRACE = 5
+TRACE_LEVEL = 5
 
 
 class BeeLogger(logging.Logger):
     def __init__(self, name, level=logging.NOTSET):
         super().__init__(name, level)
-        logging.addLevelName(logging.TRACE, "TRACE")
+        logging.addLevelName(TRACE_LEVEL, "TRACE")
 
     def trace(self, msg, *args, **kwargs):
-        self.log(logging.TRACE, msg, *args, **kwargs)
+        self.log(TRACE_LEVEL, msg, *args, **kwargs)
 
 
 logging.setLoggerClass(BeeLogger)
+
+
+def get_logger(name: str) -> BeeLogger:
+    """Get a BeeLogger after installing BeeRef's logger class."""
+    return cast(BeeLogger, logging.getLogger(name))
 
 
 class BeeRotatingFileHandler(logging.handlers.RotatingFileHandler):

@@ -55,6 +55,8 @@ def test_gamut_widget_generates_image(view, imgfilename3x3, qtbot):
     assert widget.image is None
     widget.show()
     qtbot.waitUntil(lambda: widget.image is not None)
-    assert widget.image.size().width() == 500
-    assert widget.image.size().height() == 500
-    assert widget.image.allGray() is False
+    image = widget.image
+    assert image is not None
+    assert image.size().width() == 500
+    assert image.size().height() == 500
+    assert image.allGray() is False

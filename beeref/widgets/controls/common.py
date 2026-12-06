@@ -1,4 +1,6 @@
+from collections.abc import Mapping
 from functools import partial
+from typing import Any
 
 from PyQt6 import QtCore, QtWidgets
 from PyQt6.QtCore import Qt
@@ -10,26 +12,26 @@ from beeref.config import KeyboardSettings
 class MouseControlsEditorBase(QtWidgets.QDialog):
     """Common code for MouseWheel and Mouse control editors."""
 
-    saved = QtCore.pyqtSignal()
+    saved = QtCore.pyqtSignal(arguments=[])
 
     def init_dialog(self, parent, index, actions, title):
         super().__init__(parent)
-        self.actions = actions
-        self.action = self.actions[index.row()]
+        self.control_actions = actions
+        self.action = self.control_actions[index.row()]
         self.setWindowTitle(f"title {self.action.text}")
         self.old_modifiers = self.action.get_modifiers()
         self.remove_from_other = None
         self.ignore_on_changed = False
         self.setAutoFillBackground(True)
-        self.layout = QtWidgets.QVBoxLayout()
-        self.setLayout(self.layout)
+        self.dialog_layout = QtWidgets.QVBoxLayout()
+        self.setLayout(self.dialog_layout)
         self.setModal(True)
 
     def init_modifiers_input(self):
         group = QtWidgets.QGroupBox("Modifiers")
         group_layout = QtWidgets.QVBoxLayout()
         group.setLayout(group_layout)
-        self.layout.addWidget(group)
+        self.dialog_layout.addWidget(group)
         self.checkboxes = {}
         for mod in self.action.MODIFIER_MAP:
             checkbox = QtWidgets.QCheckBox(mod)
@@ -45,7 +47,7 @@ class MouseControlsEditorBase(QtWidgets.QDialog):
         )
         buttons.accepted.connect(self.on_save)
         buttons.rejected.connect(self.reject)
-        self.layout.addWidget(buttons)
+        self.dialog_layout.addWidget(buttons)
 
     def set_modifiers_no_modifier(self):
         """Check 'No Modifiers', uncheck everything else."""
@@ -100,7 +102,7 @@ class MouseControlsEditorBase(QtWidgets.QDialog):
 
         temp = self.get_temp_action()
         self.remove_from_other = None
-        for action in self.actions.values():
+        for action in self.control_actions.values():
             if action == self.action:
                 continue
             if action.conflicts_with(temp):
@@ -123,7 +125,7 @@ class MouseControlsEditorBase(QtWidgets.QDialog):
 
 
 class MouseControlsModelBase(QtCore.QAbstractTableModel):
-    COLUMNS = None
+    COLUMNS: tuple[int, ...] = ()
     COL_ACTION = 1
     COL_CHANGED = 2
     COL_BUTTON = 3
@@ -140,18 +142,24 @@ class MouseControlsModelBase(QtCore.QAbstractTableModel):
         }
     )
 
-    def __init__(self, actions):
+    def __init__(self, actions: Mapping[str, Any]):
         super().__init__()
         self.settings = KeyboardSettings()
-        self.actions = actions
+        self.control_actions = actions
+        self.rows = list(actions.values())
 
-    def rowCount(self, parent):
-        return len(self.actions)
+    def rowCount(self, parent: QtCore.QModelIndex | None = None) -> int:
+        return len(self.rows)
 
-    def columnCount(self, parent):
+    def columnCount(self, parent: QtCore.QModelIndex | None = None) -> int:
         return len(self.COLUMNS)
 
-    def headerData(self, section, orientation, role):
+    def headerData(
+        self,
+        section: int,
+        orientation: Qt.Orientation,
+        role: int = Qt.ItemDataRole.DisplayRole,
+    ) -> object | None:
         if (
             role == QtCore.Qt.ItemDataRole.DisplayRole
             and orientation == QtCore.Qt.Orientation.Horizontal
@@ -159,7 +167,7 @@ class MouseControlsModelBase(QtCore.QAbstractTableModel):
             key = self.COLUMNS[section]
             return self.HEADERS[key]
 
-    def flags(self, index):
+    def flags(self, index: QtCore.QModelIndex) -> Qt.ItemFlag:
         key = self.COLUMNS[index.column()]
         base = (
             QtCore.Qt.ItemFlag.ItemIsEnabled | QtCore.Qt.ItemFlag.ItemNeverHasChildren
@@ -170,7 +178,7 @@ class MouseControlsModelBase(QtCore.QAbstractTableModel):
         elif key in (self.COL_BUTTON, self.COL_MODIFIERS):
             return base | QtCore.Qt.ItemFlag.ItemIsEditable
         elif key == self.COL_INVERTED:
-            action = self.actions[index.row()]
+            action = self.rows[index.row()]
             if action.invertible and action.is_configured():
                 return (
                     base
@@ -180,9 +188,15 @@ class MouseControlsModelBase(QtCore.QAbstractTableModel):
             else:
                 return base
 
-    def data(self, index, role):
+        return base
+
+    def data(
+        self,
+        index: QtCore.QModelIndex,
+        role: int = Qt.ItemDataRole.DisplayRole,
+    ) -> object | None:
         key = self.COLUMNS[index.column()]
-        action = self.actions[index.row()]
+        action = self.rows[index.row()]
 
         if role in (
             QtCore.Qt.ItemDataRole.DisplayRole,
@@ -235,12 +249,26 @@ class MouseControlsModelBase(QtCore.QAbstractTableModel):
                 else Qt.CheckState.Unchecked
             )
 
-    def set_data_on_action(self, action, value):
+    def set_data_on_action(self, action, value: object) -> None:
         raise NotImplementedError  # pragma: no cover
 
-    def setData(self, index, value, role, remove_from_other=None):
+    def setData(
+        self,
+        index: QtCore.QModelIndex,
+        value: object,
+        role: int = Qt.ItemDataRole.EditRole,
+    ) -> bool:
+        return self.set_data_with_conflict(index, value, role)
+
+    def set_data_with_conflict(
+        self,
+        index: QtCore.QModelIndex,
+        value: object,
+        role: int,
+        remove_from_other=None,
+    ) -> bool:
         key = self.COLUMNS[index.column()]
-        action = self.actions[index.row()]
+        action = self.rows[index.row()]
         if key == self.COL_INVERTED:
             action.set_inverted(value == Qt.CheckState.Checked.value)
         else:
@@ -249,15 +277,16 @@ class MouseControlsModelBase(QtCore.QAbstractTableModel):
                 # These controls has conflicts with another action and the
                 # user chose to remove the other controls
                 remove_from_other.remove_controls()
-                row = list(self.actions.keys()).index(remove_from_other.id)
+                row = list(self.control_actions.keys()).index(remove_from_other.id)
                 self.dataChanged.emit(
-                    self.index(row, 0), self.index(row, self.columnCount(None) - 1)
+                    self.index(row, 0),
+                    self.index(row, self.columnCount() - 1),
                 )
 
         # Whole row might be affected, so excpliclity emit dataChanged
         self.dataChanged.emit(
             self.index(index.row(), 0),
-            self.index(index.row(), self.columnCount(None) - 1),
+            self.index(index.row(), self.columnCount() - 1),
         )
 
         return True

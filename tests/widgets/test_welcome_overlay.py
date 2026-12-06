@@ -1,6 +1,6 @@
 from unittest.mock import MagicMock, patch
 
-from PyQt6 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 from beeref.view import BeeGraphicsView
 from beeref.widgets.welcome_overlay import (
@@ -12,7 +12,7 @@ from beeref.widgets.welcome_overlay import (
 
 def test_recent_files_model_rowcount(view):
     model = RecentFilesModel(["foo.png", "bar.png"])
-    assert model.rowCount(None) == 2
+    assert model.rowCount() == 2
 
 
 def test_recent_files_model_data_diplayrole(view):
@@ -27,6 +27,7 @@ def test_recent_files_model_data_fontrole(view):
     index = MagicMock()
     index.row.return_value = 1
     font = model.data(index, QtCore.Qt.ItemDataRole.FontRole)
+    assert isinstance(font, QtGui.QFont)
     assert font.underline() is True
 
 
@@ -36,7 +37,7 @@ def test_welcome_overlay_when_no_recent_files(qapp):
     view = BeeGraphicsView(qapp, parent)
     overlay = WelcomeOverlay(view)
     overlay.show()
-    assert overlay.layout.indexOf(overlay.files_widget) < 0
+    assert overlay.overlay_layout.indexOf(overlay.files_widget) < 0
 
 
 def test_recent_files_view_size_hint(qapp):
@@ -70,7 +71,7 @@ def test_welcome_overlay_when_recent_files(qapp):
     view = BeeGraphicsView(qapp, parent)
     overlay = WelcomeOverlay(view)
     overlay.show()
-    assert overlay.layout.indexOf(overlay.files_widget) == 0
+    assert overlay.overlay_layout.indexOf(overlay.files_widget) == 0
 
 
 @patch("PyQt6.QtWidgets.QGraphicsView.mousePressEvent")

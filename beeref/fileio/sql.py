@@ -9,7 +9,6 @@ https://www.sqlite.org/sqlar.html
 """
 
 import json
-import logging
 import os
 import pathlib
 import shutil
@@ -20,13 +19,14 @@ from PyQt6 import QtGui
 
 from beeref import constants
 from beeref.items import BeeErrorItem, BeePixmapItem, ItemRecord, PixmapData, TextData
+from beeref.logging import get_logger
 lazy from beeref.fileio import ThreadedIO
 lazy from beeref.scene import BeeGraphicsScene
 
 from .errors import IMG_LOADING_ERROR_MSG, BeeFileIOError
 from .schema import APPLICATION_ID, MIGRATIONS, SCHEMA, USER_VERSION
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 def is_bee_file(path: str) -> bool:
@@ -258,8 +258,7 @@ class SQLiteIO:
         to_delete = {row[0] for row in self.fetchall("SELECT id from ITEMS")}
         # We don't want to touch existing items that are displayed as errors:
         keep = {
-            item.original_save_id
-            for item in self.scene.items_by_type(BeeErrorItem.TYPE)
+            item.original_save_id for item in self.scene.items_by_type(BeeErrorItem)
         }
         logger.debug(f"Not saving error items: {keep}")
         to_delete = to_delete - keep

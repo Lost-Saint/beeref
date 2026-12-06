@@ -1,9 +1,8 @@
-import logging
 import os
 import os.path
 from collections.abc import Callable, Sequence
 from functools import partial
-from typing import TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
@@ -13,19 +12,20 @@ from beeref.actions import ActionsMixin, actions
 from beeref.config import BeeSettings, CommandlineArgs, KeyboardSettings
 from beeref.fileio.errors import IMG_LOADING_ERROR_MSG
 from beeref.fileio.export import ImagesToDirectoryExporter, exporter_registry
-from beeref.items import BeeItem, BeePixmapItem, BeeTextItem
+from beeref.items import BeePixmapItem, BeeTextItem
+from beeref.logging import get_logger
 from beeref.main_controls import MainControlsMixin
 from beeref.scene import BeeGraphicsScene
-from beeref.utils import get_file_extension_from_format, qcolor_to_hex
+from beeref.utils import clipboard, get_file_extension_from_format, qcolor_to_hex
 
 commandline_args = CommandlineArgs()
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class PreviousTransform(TypedDict, closed=True):
     """View state to go back to when toggling "fit" off again."""
 
-    toggle_item: BeeItem
+    toggle_item: QtWidgets.QGraphicsItem
     transform: QtGui.QTransform
     center: QtCore.QPointF
 
@@ -36,12 +36,18 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
     SAMPLE_COLOR_MODE = 3
 
     # Shadows QGraphicsView.scene(); the view always owns a BeeGraphicsScene
-    scene: BeeGraphicsScene
+    scene: BeeGraphicsScene  # ty: ignore[incompatible-attribute-override]
 
-    def __init__(self, app, parent=None):
+    if TYPE_CHECKING:
+        # QAbstractScrollArea creates these in its constructor; never None here
+        def viewport(self) -> QtWidgets.QWidget: ...
+        def horizontalScrollBar(self) -> QtWidgets.QScrollBar: ...
+        def verticalScrollBar(self) -> QtWidgets.QScrollBar: ...
+
+    def __init__(self, app, parent: QtWidgets.QMainWindow):
         super().__init__(parent)
         self.app = app
-        self.parent = parent
+        self.main_window = parent
         self.settings = BeeSettings()
         self.keyboard_settings = KeyboardSettings()
         self.welcome_overlay = widgets.welcome_overlay.WelcomeOverlay(self)
@@ -119,7 +125,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
             name = os.path.basename(self.filename or "[Untitled]")
             clean = "" if clean else "*"
             title = f"{name}{clean} - {constants.APPNAME}"
-        self.parent.setWindowTitle(title)
+        self.main_window.setWindowTitle(title)
 
     def on_scene_changed(self, region):
         if not self.scene.items():
@@ -171,14 +177,18 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
         self.filename = None
         self.setTransform(QtGui.QTransform())
 
-    def reset_previous_transform(self, toggle_item: BeeItem | None = None):
+    def reset_previous_transform(
+        self, toggle_item: QtWidgets.QGraphicsItem | None = None
+    ):
         if (
             self.previous_transform
             and self.previous_transform["toggle_item"] != toggle_item
         ):
             self.previous_transform = None
 
-    def fit_rect(self, rect: QtCore.QRectF, toggle_item: BeeItem | None = None):
+    def fit_rect(
+        self, rect: QtCore.QRectF, toggle_item: QtWidgets.QGraphicsItem | None = None
+    ):
         if toggle_item and self.previous_transform:
             logger.debug("Fit view: Reset to previous")
             self.setTransform(self.previous_transform["transform"])
@@ -231,15 +241,15 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
 
     def on_action_fullscreen(self, checked):
         if checked:
-            self.parent.showFullScreen()
+            self.main_window.showFullScreen()
         else:
-            self.parent.showNormal()
+            self.main_window.showNormal()
 
     def on_action_always_on_top(self, checked):
-        self.parent.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, on=checked)
-        self.parent.destroy()
-        self.parent.create()
-        self.parent.show()
+        self.main_window.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, on=checked)
+        self.main_window.destroy()
+        self.main_window.create()
+        self.main_window.show()
 
     def on_action_show_scrollbars(self, checked):
         if checked:
@@ -251,15 +261,17 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
 
     def on_action_show_menubar(self, checked):
         if checked:
-            self.parent.setMenuBar(self.create_menubar())
+            self.main_window.setMenuBar(self.create_menubar())
         else:
-            self.parent.setMenuBar(None)
+            self.main_window.setMenuBar(None)
 
     def on_action_show_titlebar(self, checked):
-        self.parent.setWindowFlag(Qt.WindowType.FramelessWindowHint, on=not checked)
-        self.parent.destroy()
-        self.parent.create()
-        self.parent.show()
+        self.main_window.setWindowFlag(
+            Qt.WindowType.FramelessWindowHint, on=not checked
+        )
+        self.main_window.destroy()
+        self.main_window.create()
+        self.main_window.show()
 
     def on_action_move_window(self):
         if self.welcome_overlay.isHidden():
@@ -666,31 +678,30 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
     def on_action_copy(self):
         logger.debug("Copying to clipboard...")
         self.cancel_active_modes()
-        clipboard = QtWidgets.QApplication.clipboard()
         items = self.scene.selectedItems(user_only=True)
 
         # At the moment, we can only copy one image to the global
         # clipboard. (Later, we might create an image of the whole
         # selection for external copying.)
-        items[0].copy_to_clipboard(clipboard)
+        items[0].copy_to_clipboard(clipboard())
 
         # However, we can copy all items to the internal clipboard:
         self.scene.copy_selection_to_internal_clipboard()
 
         # We set a marker for ourselves in the global clipboard so
         # that we know to look up the internal clipboard when pasting:
-        clipboard.mimeData().setData(
-            "beeref/items", QtCore.QByteArray.number(len(items))
-        )
+        if mimedata := clipboard().mimeData():
+            mimedata.setData("beeref/items", QtCore.QByteArray.number(len(items)))
 
     def on_action_paste(self):
         self.cancel_active_modes()
         logger.debug("Pasting from clipboard...")
-        clipboard = QtWidgets.QApplication.clipboard()
+        cb = clipboard()
         pos = self.mapToScene(self.mapFromGlobal(self.cursor().pos()))
 
         # See if we need to look up the internal clipboard:
-        data = clipboard.mimeData().data("beeref/items")
+        mimedata = cb.mimeData()
+        data = mimedata.data("beeref/items") if mimedata else QtCore.QByteArray()
         logger.debug(f"Custom data in clipboard: {data}")
         if data and self.scene.internal_clipboard:
             # Checking that internal clipboard exists since the user
@@ -698,7 +709,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
             self.scene.paste_from_internal_clipboard(pos)
             return
 
-        img = clipboard.image()
+        img = cb.image()
         if not img.isNull():
             item = BeePixmapItem(img)
             self.undo_stack.push(commands.InsertItems(self.scene, [item], pos))
@@ -706,7 +717,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
                 # This is the first image in the scene
                 self.on_action_fit_scene()
             return
-        text = clipboard.text()
+        text = cb.text()
         if text:
             item = BeeTextItem(text)
             item.setScale(1 / self.get_scale())
@@ -872,8 +883,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
                 color = self.scene.sample_color_at(self.mapToScene(event.pos()))
                 if color:
                     name = qcolor_to_hex(color)
-                    clipboard = QtWidgets.QApplication.clipboard()
-                    clipboard.setText(name)
+                    clipboard().setText(name)
                     self.scene.internal_clipboard = []
                     msg = f"Copied color to clipboard: {name}"
                     logger.debug(msg)
@@ -928,7 +938,7 @@ class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
             return
 
         if self.active_mode == self.SAMPLE_COLOR_MODE:
-            self.sample_color_widget.update(
+            self.sample_color_widget.update_sample(
                 event.position(),
                 self.scene.sample_color_at(self.mapToScene(event.pos())),
             )

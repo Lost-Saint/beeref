@@ -17,10 +17,14 @@ class RecentFilesModel(QtCore.QAbstractListModel):
         super().__init__()
         self.files = files
 
-    def rowCount(self, parent):
+    def rowCount(self, parent: QtCore.QModelIndex | None = None) -> int:
         return len(self.files)
 
-    def data(self, index, role):
+    def data(
+        self,
+        index: QtCore.QModelIndex,
+        role: int = QtCore.Qt.ItemDataRole.DisplayRole,
+    ) -> object | None:
         if role == QtCore.Qt.ItemDataRole.DisplayRole:
             return os.path.basename(self.files[index.row()])
         if role == QtCore.Qt.ItemDataRole.FontRole:
@@ -35,7 +39,8 @@ class RecentFilesView(QtWidgets.QListView):
         self.view = view
         self.files = files or []
         self.clicked.connect(self.on_clicked)
-        self.setModel(RecentFilesModel(self.files))
+        self.files_model = RecentFilesModel(self.files)
+        self.setModel(self.files_model)
         self.setMouseTracking(True)
 
     def on_clicked(self, index):
@@ -43,7 +48,7 @@ class RecentFilesView(QtWidgets.QListView):
 
     def update_files(self, files):
         self.files = files
-        self.model().files = files
+        self.files_model.files = files
         self.reset()
 
     def sizeHint(self):
@@ -94,17 +99,17 @@ class WelcomeOverlay(MainControlsMixin, QtWidgets.QWidget):
         self.label.setAlignment(
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignCenter
         )
-        self.layout = QtWidgets.QHBoxLayout()
-        self.layout.addStretch(50)
-        self.layout.addWidget(self.label)
-        self.layout.addStretch(50)
-        self.setLayout(self.layout)
+        self.overlay_layout = QtWidgets.QHBoxLayout()
+        self.overlay_layout.addStretch(50)
+        self.overlay_layout.addWidget(self.label)
+        self.overlay_layout.addStretch(50)
+        self.setLayout(self.overlay_layout)
 
     def show(self):
         files = BeeSettings().get_recent_files(existing_only=True)
         self.files_view.update_files(files)
-        if files and self.layout.indexOf(self.files_widget) < 0:
-            self.layout.insertWidget(0, self.files_widget)
+        if files and self.overlay_layout.indexOf(self.files_widget) < 0:
+            self.overlay_layout.insertWidget(0, self.files_widget)
             self.files_widget.show()
         super().show()
 

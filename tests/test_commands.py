@@ -390,10 +390,10 @@ def test_reset_crop(qapp):
     item1.crop = QtCore.QRectF(10, 20, 30, 50)
     item2 = BeePixmapItem(QtGui.QImage())
     item2.crop = QtCore.QRectF(5, 6, 55, 66)
-    with patch.object(BeePixmapItem, "reset_crop"):
+    with patch.object(BeePixmapItem, "reset_crop") as reset_crop_mock:
         command = commands.ResetCrop([item1, item2])
         command.redo()
-        assert BeePixmapItem.reset_crop.call_count == 2
+        assert reset_crop_mock.call_count == 2
         assert item1.pos() == QtCore.QPointF(0, 0)
         assert item2.pos() == QtCore.QPointF(0, 0)
 

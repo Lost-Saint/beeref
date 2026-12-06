@@ -1,18 +1,18 @@
 import base64
-import logging
 import pathlib
 lazy from xml.etree import ElementTree as ET
 
 from PyQt6 import QtCore, QtGui
 
 from beeref import constants, widgets
-from beeref.items import BeePixmapItem
+from beeref.items import BeePixmapItem, BeeTextItem
+from beeref.logging import get_logger
 lazy from beeref.fileio import ThreadedIO
 lazy from beeref.scene import BeeGraphicsScene
 
 from .errors import BeeFileIOError
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class ExporterRegistry(dict):
@@ -154,7 +154,7 @@ class SceneToSVGExporter(SceneExporterBase):
         self.size = self.default_size
         return True
 
-    def _get_textstyles(self, item):
+    def _get_textstyles(self, item: BeeTextItem):
         fontstylemap = {
             QtGui.QFont.Style.StyleNormal: "normal",
             QtGui.QFont.Style.StyleItalic: "italic",
@@ -194,14 +194,14 @@ class SceneToSVGExporter(SceneExporterBase):
             pos = item.pos() - offset
             anchor = pos
 
-            if item.TYPE == "text":
+            if isinstance(item, BeeTextItem):
                 styles = self._get_textstyles(item)
                 element = ET.Element(
                     "text",
                     attrib={"style": ";".join(styles), "dominant-baseline": "hanging"},
                 )
                 element.text = item.toPlainText()
-            if item.TYPE == "pixmap":
+            elif isinstance(item, BeePixmapItem):
                 width = item.width * item.scale()
                 height = item.height * item.scale()
                 pixmap, imgformat = item.pixmap_to_bytes(
@@ -220,6 +220,8 @@ class SceneToSVGExporter(SceneExporterBase):
                     },
                 )
                 pos = pos + item.crop.topLeft()
+            else:
+                continue
 
             transforms = []
             if item.flip() == -1:
@@ -278,7 +280,7 @@ class ImagesToDirectoryExporter(ExporterBase):
     def __init__(self, scene: BeeGraphicsScene, dirname: str):
         self.scene = scene
         self.dirname = dirname
-        self.items = list(self.scene.items_by_type(BeePixmapItem.TYPE))
+        self.items = list(self.scene.items_by_type(BeePixmapItem))
         self.max_save_id = 0
         for item in self.items:
             if item.save_id:

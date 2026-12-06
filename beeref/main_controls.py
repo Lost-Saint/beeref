@@ -1,15 +1,23 @@
 import logging
+from typing import TYPE_CHECKING
 
-from PyQt6 import QtCore, QtGui
+from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
 from beeref import commands, fileio, widgets
 from beeref.items import BeePixmapItem
+lazy from beeref.view import BeeGraphicsView
 
 logger = logging.getLogger(__name__)
 
+if TYPE_CHECKING:
+    # The mixin is only ever combined with a QWidget subclass
+    _Widget = QtWidgets.QWidget
+else:
+    _Widget = object
 
-class MainControlsMixin:
+
+class MainControlsMixin(_Widget):
     """Basic controls shared by the main view and the welcome overlay:
 
     * Right-click menu
@@ -17,7 +25,10 @@ class MainControlsMixin:
     * Moving the window without title bar
     """
 
-    def init_main_controls(self, main_window):
+    control_target: BeeGraphicsView
+    main_window: QtWidgets.QMainWindow
+
+    def init_main_controls(self, main_window: QtWidgets.QMainWindow):
         self.main_window = main_window
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.control_target.on_context_menu)
@@ -32,27 +43,33 @@ class MainControlsMixin:
             self.enter_movewin_mode()
 
     @property
-    def viewport_or_self(self):
-        if hasattr(self, "viewport"):
+    def viewport_or_self(self) -> QtWidgets.QWidget | None:
+        if isinstance(self, QtWidgets.QAbstractScrollArea):
             return self.viewport()
         return self
+
+    def disable_mouse_events(self):
+        pass
+
+    def enable_mouse_events(self):
+        pass
 
     def enter_movewin_mode(self):
         logger.debug("Entering movewin mode")
         self.setMouseTracking(True)
         self.movewin_active = True
-        self.viewport_or_self.setCursor(Qt.CursorShape.SizeAllCursor)
+        if widget := self.viewport_or_self:
+            widget.setCursor(Qt.CursorShape.SizeAllCursor)
         self.event_start = QtCore.QPointF(self.cursor().pos())
-        if hasattr(self, "disable_mouse_events"):
-            self.disable_mouse_events()
+        self.disable_mouse_events()
 
     def exit_movewin_mode(self):
         logger.debug("Exiting movewin mode")
         self.setMouseTracking(False)
         self.movewin_active = False
-        self.viewport_or_self.unsetCursor()
-        if hasattr(self, "enable_mouse_events"):
-            self.enable_mouse_events()
+        if widget := self.viewport_or_self:
+            widget.unsetCursor()
+        self.enable_mouse_events()
 
     def dragEnterEvent(self, event):
         mimedata = event.mimeData()

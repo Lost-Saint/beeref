@@ -93,8 +93,8 @@ class CommandlineArgs:
 
 
 class BeeSettingsEvents(QtCore.QObject):
-    restore_defaults = QtCore.pyqtSignal()
-    restore_keyboard_defaults = QtCore.pyqtSignal()
+    restore_defaults = QtCore.pyqtSignal(arguments=[])
+    restore_keyboard_defaults = QtCore.pyqtSignal(arguments=[])
 
 
 # We want to send and receive settings events globally, not per

@@ -79,10 +79,10 @@ def load_images(
 class ThreadedIO(QtCore.QThread):
     """Dedicated thread for loading and saving."""
 
-    progress = QtCore.pyqtSignal(int)
-    finished = QtCore.pyqtSignal(str, list)
-    begin_processing = QtCore.pyqtSignal(int)
-    user_input_required = QtCore.pyqtSignal(str)
+    progress = QtCore.pyqtSignal(int, arguments=[])
+    finished = QtCore.pyqtSignal(str, list, arguments=[])
+    begin_processing = QtCore.pyqtSignal(int, arguments=[])
+    user_input_required = QtCore.pyqtSignal(str, arguments=[])
 
     def __init__(self, func: Callable[..., object], *args, **kwargs):
         super().__init__()

@@ -635,11 +635,11 @@ def test_crop_item_no_selection(view, item):
 
 def test_crop_item_when_not_image(view):
     item = BeeTextItem("foo")
+    view.scene.addItem(item)
     item.setSelected(True)
-    item.enter_crop_mode = MagicMock()
 
     view.scene.crop_items()
-    item.enter_crop_mode.assert_not_called()
+    assert view.scene.crop_item is None
 
 
 def test_sample_color_at_when_pixmap_item(view):
@@ -1211,7 +1211,7 @@ def test_items_by_tpe(view):
     view.scene.addItem(item1)
     item2 = BeeTextItem("foo")
     view.scene.addItem(item2)
-    assert list(view.scene.items_by_type("text")) == [item2]
+    assert list(view.scene.items_by_type(BeeTextItem)) == [item2]
 
 
 def test_items_for_save(view):

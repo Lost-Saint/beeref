@@ -13,7 +13,7 @@ from ..utils import queue2list
 def test_save_bee_create_new_false(write_mock):
     with tempfile.TemporaryDirectory() as dirname:
         fname = os.path.join(dirname, "test.bee")
-        fileio.save_bee(fname, "myscene", create_new=False)
+        fileio.save_bee(fname, MagicMock(), create_new=False)
         write_mock.assert_called_once()
 
 
@@ -21,7 +21,7 @@ def test_save_bee_create_new_false(write_mock):
 def test_read_bee(read_mock):
     with tempfile.TemporaryDirectory() as dirname:
         fname = os.path.join(dirname, "test.bee")
-        fileio.load_bee(fname, "myscene")
+        fileio.load_bee(fname, MagicMock())
         read_mock.assert_called_once()
 
 

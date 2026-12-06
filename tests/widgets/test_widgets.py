@@ -1,8 +1,9 @@
 from unittest.mock import MagicMock, patch
 
-from PyQt6 import QtCore, QtGui, QtWidgets
+from PyQt6 import QtCore, QtGui
 from PyQt6.QtCore import Qt
 
+from beeref import utils
 from beeref.config import logfile_name
 from beeref.widgets import (
     BeeNotification,
@@ -23,8 +24,7 @@ def test_debug_log_dialog(qtbot, settings, view):
     qtbot.addWidget(dialog)
     assert dialog.log.toPlainText() == "my log output"
     qtbot.mouseClick(dialog.copy_button, Qt.MouseButton.LeftButton)
-    clipboard = QtWidgets.QApplication.clipboard()
-    assert clipboard.text() == "my log output"
+    assert utils.clipboard().text() == "my log output"
 
 
 def test_scene_to_pixmap_exporter_dialog_sets_defaults(view):
@@ -113,7 +113,7 @@ def test_sample_color_widget(view):
     assert widget.color == QtGui.QColor(255, 0, 0)
     assert widget.geometry() == QtCore.QRect(12, 15, 50, 50)
 
-    widget.update(QtCore.QPoint(13, 15), QtGui.QColor(0, 255, 0))
+    widget.update_sample(QtCore.QPoint(13, 15), QtGui.QColor(0, 255, 0))
     assert widget.color == QtGui.QColor(0, 255, 0)
     assert widget.geometry() == QtCore.QRect(23, 25, 50, 50)
 

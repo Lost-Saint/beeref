@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, patch
 from PyQt6 import QtCore, QtWidgets
 from PyQt6.QtCore import Qt
 
+from beeref import utils
 from beeref.items import BeeTextItem, item_registry
 
 
@@ -354,7 +355,7 @@ def test_key_press_event_escape(exit_mock, key_press_mock, view):
 
 
 def test_item_to_clipboard(qapp):
-    clipboard = QtWidgets.QApplication.clipboard()
+    clipboard = utils.clipboard()
     item = BeeTextItem("foo bar")
     item.copy_to_clipboard(clipboard)
     assert clipboard.text() == "foo bar"

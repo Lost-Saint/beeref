@@ -6,6 +6,7 @@ from unittest.mock import patch
 from PyQt6 import QtCore
 
 from beeref.logging import (
+    TRACE_LEVEL,
     BeeLogger,
     BeeRotatingFileHandler,
     qt_message_handler,
@@ -18,17 +19,17 @@ def test_sets_new_loglevel():
 
 @patch("beeref.logging.BeeLogger.log")
 def test_beelogger(log_mock):
-    logger = BeeLogger("mylogger", logging.TRACE)
+    logger = BeeLogger("mylogger", TRACE_LEVEL)
     logger.trace("blah: %s", "spam", extra={"foo": "bar"})
     log_mock.assert_called_once_with(
-        logging.TRACE, "blah: %s", "spam", extra={"foo": "bar"}
+        TRACE_LEVEL, "blah: %s", "spam", extra={"foo": "bar"}
     )
 
 
 def test_rotating_file_handler_creates_new_dir(tmpdir):
     logfile = os.path.join(tmpdir, "foo", "bar.log")
     handler = BeeRotatingFileHandler(logfile)
-    handler.emit(logging.LogRecord("foo", logging.INFO, "bar", 66, "baz", [], None))
+    handler.emit(logging.LogRecord("foo", logging.INFO, "bar", 66, "baz", (), None))
     handler.close()
     assert os.path.exists(logfile)
 
@@ -36,7 +37,7 @@ def test_rotating_file_handler_creates_new_dir(tmpdir):
 def testrotating_file_handler_uses_existing_dir(tmpdir):
     logfile = os.path.join(tmpdir, "bar.log")
     handler = BeeRotatingFileHandler(logfile)
-    handler.emit(logging.LogRecord("foo", logging.INFO, "bar", 66, "baz", [], None))
+    handler.emit(logging.LogRecord("foo", logging.INFO, "bar", 66, "baz", (), None))
     handler.close()
     assert os.path.exists(logfile)
 

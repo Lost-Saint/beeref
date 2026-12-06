@@ -182,7 +182,7 @@ def test_scene_to_svg_exporter_export_when_file_not_writeable(view, tmpdir):
 
     with pytest.raises(BeeFileIOError) as e:
         exporter.export(filename)
-        assert e.filename == filename
+    assert e.value.filename == filename
 
 
 def test_scene_to_svg_exporter_render_with_worker(view):

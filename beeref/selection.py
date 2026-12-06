@@ -1,7 +1,7 @@
 """Classes that draw and handle selection stuff for items."""
 
-import logging
 import math
+from typing import TYPE_CHECKING
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
@@ -11,9 +11,11 @@ from beeref import commands, utils
 from beeref.assets import BeeAssets
 from beeref.config import CommandlineArgs
 from beeref.constants import COLORS
+from beeref.logging import get_logger
+lazy from beeref.scene import BeeGraphicsScene
 
 commandline_args = CommandlineArgs()
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 SELECT_COLOR = QtGui.QColor(*COLORS["Scene:Selection"])
 
 
@@ -41,7 +43,25 @@ def with_anchor(func):
     return wrapper
 
 
-class BaseItemMixin:
+if TYPE_CHECKING:
+    # The mixins below are only ever combined with a QGraphicsItem subclass
+    _GraphicsItem = QGraphicsItem
+else:
+    _GraphicsItem = object
+
+
+class BaseItemMixin(_GraphicsItem):
+    if TYPE_CHECKING:
+        # Items are only ever added to a BeeGraphicsScene
+        def scene(self) -> BeeGraphicsScene | None: ...
+
+    def require_scene(self) -> BeeGraphicsScene:
+        """The item's scene, for code that only runs while it is in one."""
+        scene = self.scene()
+        if scene is None:
+            raise RuntimeError(f"{self} is not in a scene")
+        return scene
+
     @with_anchor
     def setScale(self, value):
         if value <= 0:
@@ -54,12 +74,13 @@ class BaseItemMixin:
     def setZValue(self, value):
         logger.debug(f"Setting z-value for {self} to {value}")
         super().setZValue(value)
-        if self.scene():
-            self.scene().max_z = max(self.scene().max_z, value)
-            self.scene().min_z = min(self.scene().min_z, value)
+        if scene := self.scene():
+            scene.max_z = max(scene.max_z, value)
+            scene.min_z = min(scene.min_z, value)
 
     def bring_to_front(self):
-        self.setZValue(self.scene().max_z + self.scene().Z_STEP)
+        scene = self.require_scene()
+        self.setZValue(scene.max_z + scene.Z_STEP)
 
     @with_anchor
     def setRotation(self, value):
@@ -102,14 +123,14 @@ class BaseItemMixin:
     def set_cursor(self, cursor):
         # Can't use setCursor on the item itself because of bug
         # https://bugreports.qt.io/browse/QTBUG-4190
-        if self.scene():
-            self.scene().cursor_changed.emit(cursor)
+        if scene := self.scene():
+            scene.cursor_changed.emit(cursor)
 
     def unset_cursor(self):
         # Can't use unsetCursor on the item itself because of bug
         # https://bugreports.qt.io/browse/QTBUG-4190
-        if self.scene():
-            self.scene().cursor_cleared.emit()
+        if scene := self.scene():
+            scene.cursor_cleared.emit()
 
     def sample_color_at(self, pos: QtCore.QPointF) -> QtGui.QColor | None:
         return None
@@ -128,6 +149,19 @@ class SelectableMixin(BaseItemMixin):
     ROTATE_MODE = 2
     FLIP_MODE = 3
 
+    scale_orig_factor: float
+    rotate_orig_degrees: float
+
+    def has_selection_outline(self) -> bool:
+        raise NotImplementedError  # pragma: no cover
+
+    def has_selection_handles(self) -> bool:
+        raise NotImplementedError  # pragma: no cover
+
+    def selection_action_items(self) -> list[SelectableMixin]:
+        """The items affected by selection actions like scaling and rotating."""
+        raise NotImplementedError  # pragma: no cover
+
     def init_selectable(self):
         self.setAcceptHoverEvents(True)
         self.setFlags(
@@ -144,8 +178,8 @@ class SelectableMixin(BaseItemMixin):
         screen so we need to adjust the values according to the scale
         factor sof the view and the item."""
 
-        if self.scene():
-            scale = self.scene().views()[0].get_scale()
+        if scene := self.scene():
+            scale = scene.view.get_scale()
             self._view_scale = scale
 
         # It can happen that the item is already removed from
@@ -371,7 +405,9 @@ class SelectableMixin(BaseItemMixin):
         for corner in self.corners:
             # See if we need to change the cursor for interactable areas
             if self.get_scale_bounds(corner).contains(event.pos()):
-                self.scene().cursor_changed.emit(self.get_corner_scale_cursor(corner))
+                self.require_scene().cursor_changed.emit(
+                    self.get_corner_scale_cursor(corner)
+                )
                 self.set_cursor(self.get_corner_scale_cursor(corner))
                 return
             elif self.get_rotate_bounds(corner).contains(event.pos()):
@@ -392,7 +428,7 @@ class SelectableMixin(BaseItemMixin):
 
     def mousePressEvent(self, event):
         self.event_start = event.scenePos()
-        self.scene().views()[0].reset_previous_transform(toggle_item=self)
+        self.require_scene().view.reset_previous_transform(toggle_item=self)
         if not self.isSelected():
             # User has just selected this item with this click; don't
             # activate any transformations yet
@@ -435,7 +471,7 @@ class SelectableMixin(BaseItemMixin):
                     if edge["rect"].contains(event.pos()):
                         self.active_mode = self.FLIP_MODE
                         event.accept()
-                        self.scene().undo_stack.push(
+                        self.require_scene().undo_stack.push(
                             commands.FlipItems(
                                 self.selection_action_items(),
                                 self.center_scene_coords,
@@ -553,7 +589,7 @@ class SelectableMixin(BaseItemMixin):
 
     def mouseMoveEvent(self, event):
         if (event.scenePos() - self.event_start).manhattanLength() > 5:
-            self.scene().views()[0].reset_previous_transform()
+            self.require_scene().view.reset_previous_transform()
 
         if self.active_mode == self.SCALE_MODE:
             factor = self.get_scale_factor(event)
@@ -589,7 +625,7 @@ class SelectableMixin(BaseItemMixin):
     def mouseReleaseEvent(self, event):
         if self.active_mode == self.SCALE_MODE:
             if self.get_scale_factor(event) != 1:
-                self.scene().undo_stack.push(
+                self.require_scene().undo_stack.push(
                     commands.ScaleItemsBy(
                         self.selection_action_items(),
                         self.get_scale_factor(event),
@@ -601,9 +637,10 @@ class SelectableMixin(BaseItemMixin):
             self.active_mode = None
             return
         elif self.active_mode == self.ROTATE_MODE:
-            self.scene().on_selection_change()
+            scene = self.require_scene()
+            scene.on_selection_change()
             if self.get_rotate_delta(event.scenePos()) != 0:
-                self.scene().undo_stack.push(
+                scene.undo_stack.push(
                     commands.RotateItemsBy(
                         self.selection_action_items(),
                         self.get_rotate_delta(event.scenePos()),
@@ -629,11 +666,13 @@ class SelectableMixin(BaseItemMixin):
     def on_view_scale_change(self):
         self.prepareGeometryChange()
 
+    def on_selected_change(self, value):
+        pass
+
     def itemChange(self, change, value):
         if change == QGraphicsItem.GraphicsItemChange.ItemSelectedChange:
             self.prepareGeometryChange()
-            if hasattr(self, "on_selected_change"):
-                self.on_selected_change(value)
+            self.on_selected_change(value)
         return super().itemChange(change, value)
 
 
@@ -648,7 +687,7 @@ class MultiSelectItem(SelectableMixin, QtWidgets.QGraphicsRectItem):
     def __str__(self):
         return f"MultiSelectItem {self.width} x {self.height}"
 
-    def paint(self, painter, option, widget):
+    def paint(self, painter, option, widget=None):
         self.paint_selectable(painter, option, widget)
 
     def has_selection_outline(self):
@@ -659,15 +698,19 @@ class MultiSelectItem(SelectableMixin, QtWidgets.QGraphicsRectItem):
 
     def selection_action_items(self):
         """The items affected by selection actions like scaling and rotating."""
-        if self.scene():
-            return list(self.scene().selectedItems())
+        if scene := self.scene():
+            return [
+                item
+                for item in scene.selectedItems()
+                if isinstance(item, SelectableMixin)
+            ]
         return []
 
     def lower_behind_selection(self):
         items = self.selection_action_items()
         if items:
             min_z = min(item.zValue() for item in items)
-            self.setZValue(min_z - self.scene().Z_STEP)
+            self.setZValue(min_z - self.require_scene().Z_STEP)
 
     def fit_selection_area(self, rect):
         """Updates itself to fit the given selection area."""

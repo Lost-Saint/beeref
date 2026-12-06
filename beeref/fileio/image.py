@@ -79,8 +79,9 @@ def load_image(path: str | QtCore.QUrl) -> tuple[QtGui.QImage, str]:
     if domain == "pinterest.com":
         try:
             page_data = request.urlopen(url).read()
-            root = etree.HTML(page_data)
-            url = root.xpath("//img")[0].get("src")
+            img_element = etree.HTML(page_data).find(".//img")
+            if img_element is not None and (src := img_element.get("src")):
+                url = src
         except Exception as e:  # noqa: BLE001
             logger.debug(f"Pinterest image download failed: {e}")
     try:

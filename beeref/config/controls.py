@@ -5,6 +5,7 @@ import logging.config
 import os.path
 from collections.abc import Sequence
 from functools import cached_property
+from typing import ClassVar
 
 from PyQt6 import QtCore, QtGui
 from PyQt6.QtCore import Qt
@@ -16,6 +17,11 @@ logger = logging.getLogger(__name__)
 
 
 class MouseConfigBase:
+    SETTINGS_GROUP: ClassVar[str]
+    id: str
+    modifiers: Sequence[str]
+    inverted: bool
+
     MODIFIER_MAP = frozendict(
         (
             ("No Modifier", Qt.KeyboardModifier.NoModifier),

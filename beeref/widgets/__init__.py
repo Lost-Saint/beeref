@@ -4,7 +4,7 @@ from importlib.resources import files as rsc_files
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
-from beeref import commands, constants
+from beeref import commands, constants, utils
 from beeref.config import logfile_name
 from beeref.widgets import (  # noqa: F401
     color_gamut,
@@ -112,8 +112,7 @@ class DebugLogDialog(QtWidgets.QDialog):
         self.show()
 
     def copy_to_clipboard(self):
-        clipboard = QtWidgets.QApplication.clipboard()
-        clipboard.setText(self.log_txt)
+        utils.clipboard().setText(self.log_txt)
 
 
 class SceneToPixmapExporterDialog(QtWidgets.QDialog):
@@ -286,7 +285,7 @@ class SampleColorWidget(QtWidgets.QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.drawRect(0, 0, self.SIZE, self.SIZE)
 
-    def update(self, pos, color):
+    def update_sample(self, pos, color):
         self.set_pos(pos)
         self.color = color
         self.repaint()

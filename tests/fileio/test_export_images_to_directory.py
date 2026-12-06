@@ -264,7 +264,7 @@ def test_images_to_directory_exporter_export_when_dir_not_writeable(
 
     with pytest.raises(BeeFileIOError) as e:
         exporter.export()
-        assert e.filename == tmpdir
+    assert e.value.filename == os.path.join(tmpdir, "0001.png")
 
 
 def test_images_to_directory_exporter_export_when_dir_not_writeable_w_worker(
@@ -309,7 +309,7 @@ def test_images_to_directory_exporter_export_when_img_not_writeable(
 
     with pytest.raises(BeeFileIOError) as e:
         exporter.export()
-        assert e.filename == tmpdir
+    assert e.value.filename == imgfilename
 
 
 def test_images_to_directory_exporter_export_when_img_not_writeable_w_worker(

@@ -177,6 +177,19 @@ def test_load_image_from_pinterest_when_img_url_not_found(view, imgdata3x3):
 
 
 @httpretty.activate
+def test_load_image_from_pinterest_when_img_has_no_src(view):
+    url = "http://pinterest.com/a1b2c3/"
+    httpretty.register_uri(
+        httpretty.GET,
+        url,
+        body='<html><body><img alt="no source"/></body></html>',
+    )
+    img, filename = load_image(QtCore.QUrl(url))
+    assert img.isNull() is True
+    assert filename == url
+
+
+@httpretty.activate
 def test_load_image_from_pinterest_when_url_errors(view, imgdata3x3):
     url = "http://pinterest.com/a1b2c3/"
     httpretty.register_uri(

@@ -3,7 +3,7 @@ import math
 from collections.abc import Iterable, Iterator
 from functools import partial
 from queue import Queue
-from typing import Literal, cast
+from typing import Literal, cast, overload
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
@@ -13,21 +13,26 @@ from beeref import commands
 from beeref.config import BeeSettings
 from beeref.items import (
     BeeErrorItem,
-    BeeItem,
+    BeeItemMixin,
+    BeePixmapItem,
+    BeeTextItem,
     ItemRecord,
     PixmapData,
     TextData,
+    UserItem,
+    is_user_item,
     item_registry,
     sort_by_filename,
 )
-from beeref.selection import MultiSelectItem, RubberbandItem
+from beeref.selection import MultiSelectItem, RubberbandItem, SelectableMixin
+lazy from beeref.view import BeeGraphicsView
 
 logger = logging.getLogger(__name__)
 
 
 class BeeGraphicsScene(QtWidgets.QGraphicsScene):
-    cursor_changed = QtCore.pyqtSignal(QtGui.QCursor)
-    cursor_cleared = QtCore.pyqtSignal()
+    cursor_changed = QtCore.pyqtSignal(QtGui.QCursor, arguments=[])
+    cursor_cleared = QtCore.pyqtSignal(arguments=[])
 
     MOVE_MODE = 1
     RUBBERBAND_MODE = 2
@@ -44,11 +49,16 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         self.items_to_add: Queue[tuple[ItemRecord[PixmapData | TextData], bool]] = (
             Queue()
         )
-        self.edit_item = None
-        self.crop_item = None
+        self.edit_item: BeeTextItem | None = None
+        self.crop_item: BeePixmapItem | None = None
         self.settings = BeeSettings()
         self.clear()
         self._clear_ongoing = False
+
+    @property
+    def view(self) -> BeeGraphicsView:
+        # BeeGraphicsView creates this scene and is the only view showing it
+        return cast(BeeGraphicsView, self.views()[0])
 
     def clear(self):
         self._clear_ongoing = True
@@ -195,32 +205,30 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         gap = self.settings.valueOrDefault("Items/arrange_gap")
         center = self.get_selection_center()
         positions = []
-        rects = []
-        for item in items:
-            rects.append({"rect": self.itemsBoundingRect(items=[item]), "item": item})
+        rects = [(self.itemsBoundingRect(items=[item]), item) for item in items]
 
         if vertical:
-            rects.sort(key=lambda r: r["rect"].topLeft().y())
-            sum_height = sum(r["rect"].height() for r in rects)
+            rects.sort(key=lambda r: r[0].topLeft().y())
+            sum_height = sum(rect.height() for rect, _ in rects)
             y = round(center.y() - sum_height / 2)
-            for rect in rects:
+            for rect, _ in rects:
                 positions.append(
-                    QtCore.QPointF(round(center.x() - rect["rect"].width() / 2), y)
+                    QtCore.QPointF(round(center.x() - rect.width() / 2), y)
                 )
-                y += rect["rect"].height() + gap
+                y += rect.height() + gap
 
         else:
-            rects.sort(key=lambda r: r["rect"].topLeft().x())
-            sum_width = sum(r["rect"].width() for r in rects)
+            rects.sort(key=lambda r: r[0].topLeft().x())
+            sum_width = sum(rect.width() for rect, _ in rects)
             x = round(center.x() - sum_width / 2)
-            for rect in rects:
+            for rect, _ in rects:
                 positions.append(
-                    QtCore.QPointF(x, round(center.y() - rect["rect"].height() / 2))
+                    QtCore.QPointF(x, round(center.y() - rect.height() / 2))
                 )
-                x += rect["rect"].width() + gap
+                x += rect.width() + gap
 
         self.undo_stack.push(
-            commands.ArrangeItems(self, [r["item"] for r in rects], positions)
+            commands.ArrangeItems(self, [item for _, item in rects], positions)
         )
 
     def arrange_optimal(self):
@@ -314,12 +322,12 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
             return
         if self.has_single_image_selection():
             item = self.selectedItems(user_only=True)[0]
-            if item.is_image:
+            if isinstance(item, BeePixmapItem):
                 item.enter_crop_mode()
 
     def sample_color_at(self, position: QtCore.QPointF) -> QtGui.QColor | None:
-        item_at_pos = self.itemAt(position, self.views()[0].transform())
-        if item_at_pos:
+        item_at_pos = self.itemAt(position, self.view.transform())
+        if isinstance(item_at_pos, BeeItemMixin):
             return item_at_pos.sample_color_at(position)
 
     def select_all_items(self):
@@ -363,7 +371,7 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
 
         if event.button() == Qt.MouseButton.LeftButton:
             self.event_start = event.scenePos()
-            item_at_pos = self.itemAt(event.scenePos(), self.views()[0].transform())
+            item_at_pos = self.itemAt(event.scenePos(), self.view.transform())
 
             if self.edit_item:
                 if item_at_pos != self.edit_item:
@@ -386,15 +394,15 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
 
     def mouseDoubleClickEvent(self, event):
         self.cancel_active_modes()
-        item = self.itemAt(event.scenePos(), self.views()[0].transform())
-        if item:
+        item = self.itemAt(event.scenePos(), self.view.transform())
+        if isinstance(item, SelectableMixin):
             if not item.isSelected():
                 item.setSelected(True)
-            if item.is_editable:
+            if isinstance(item, BeeTextItem) and item.is_editable:
                 item.enter_edit_mode()
                 self.mousePressEvent(event)
             else:
-                self.views()[0].fit_rect(
+                self.view.fit_rect(
                     self.itemsBoundingRect(items=[item]), toggle_item=item
                 )
             return
@@ -408,7 +416,7 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
                 self.rubberband_item.bring_to_front()
             self.rubberband_item.fit(self.event_start, event.scenePos())
             self.setSelectionArea(self.rubberband_item.shape())
-            self.views()[0].reset_previous_transform()
+            self.view.reset_previous_transform()
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
@@ -418,18 +426,25 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
             self.active_mode == self.MOVE_MODE
             and self.has_selection()
             and self.multi_select_item.active_mode is None
-            and self.selectedItems()[0].active_mode is None
         ):
-            delta = event.scenePos() - self.event_start
-            if not delta.isNull():
-                self.undo_stack.push(
-                    commands.MoveItemsBy(
-                        self.selectedItems(), delta, ignore_first_redo=True
+            first = self.selectedItems()[0]
+            if isinstance(first, SelectableMixin) and first.active_mode is None:
+                delta = event.scenePos() - self.event_start
+                if not delta.isNull():
+                    self.undo_stack.push(
+                        commands.MoveItemsBy(
+                            self.selectedItems(), delta, ignore_first_redo=True
+                        )
                     )
-                )
         self.active_mode = None
         super().mouseReleaseEvent(event)
 
+    @overload
+    def selectedItems(self, user_only: Literal[True]) -> list[UserItem]: ...
+    @overload
+    def selectedItems(
+        self, user_only: bool = False
+    ) -> list[QtWidgets.QGraphicsItem]: ...
     def selectedItems(self, user_only=False):
         """If ``user_only`` is set to ``True``, only return items added
         by the user (i.e. no multi select outlines and other UI items).
@@ -439,25 +454,21 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
 
         items = super().selectedItems()
         if user_only:
-            return list(filter(lambda i: hasattr(i, "save_id"), items))
+            return list(filter(is_user_item, items))
         return items
 
-    def items_by_type(self, itype: str) -> Iterator[BeeItem]:
+    def items_by_type[T: BeeItemMixin](self, cls: type[T]) -> Iterator[T]:
         """Returns all items of the given type."""
 
-        items = filter(lambda i: getattr(i, "TYPE", None) == itype, self.items())
-        return cast(Iterator[BeeItem], items)
+        return (item for item in self.items() if isinstance(item, cls))
 
-    def items_for_save(self):
+    def items_for_save(self) -> Iterator[UserItem]:
         """Returns the items that are to be saved.
 
         Items to be saved are items that have a save_id attribute.
         """
 
-        return filter(
-            lambda i: hasattr(i, "save_id"),
-            self.items(order=Qt.SortOrder.AscendingOrder),
-        )
+        return filter(is_user_item, self.items(order=Qt.SortOrder.AscendingOrder))
 
     def clear_save_ids(self):
         for item in self.items_for_save():
@@ -465,12 +476,13 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
 
     def on_view_scale_change(self):
         for item in self.selectedItems():
-            item.on_view_scale_change()
+            if isinstance(item, SelectableMixin):
+                item.on_view_scale_change()
 
     def itemsBoundingRect(
         self,
         selection_only=False,
-        items: Iterable[BeeItem] | None = None,
+        items: Iterable[SelectableMixin] | None = None,
     ) -> QtCore.QRectF:
         """Returns the bounding rect of the scene's items; either all of them
         or only selected ones, or the items givin in ``items``.
@@ -479,7 +491,7 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
         """
 
         def filter_user_items(ilist):
-            return list(filter(lambda i: hasattr(i, "save_id"), ilist))
+            return list(filter(is_user_item, ilist))
 
         if selection_only:
             base = filter_user_items(self.selectedItems())
@@ -553,12 +565,12 @@ class BeeGraphicsScene(QtWidgets.QGraphicsScene):
             data, selected = self.items_to_add.get()
             typ = data.pop("type")
             cls = item_registry.get(typ)
-            if not cls:
+            if cls:
+                item = cls.create_from_data(**data)
+            else:
                 # Just in case we add new item types in future versions
                 logger.warning(f"Encountered item of unknown type: {typ}")
-                cls = BeeErrorItem
-                data["data"] = {"text": f"Item of unknown type: {typ}"}
-            item = cls.create_from_data(**data)
+                item = BeeErrorItem(f"Item of unknown type: {typ}")
             # Set the values common to all item types:
             item.update_from_data(**data)
             self.addItem(item)

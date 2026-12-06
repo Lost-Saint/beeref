@@ -1,15 +1,36 @@
 import os.path
 from collections import defaultdict
+from collections.abc import Callable, Sequence
 from functools import partial
+from typing import TYPE_CHECKING
 
 from PyQt6 import QtGui, QtWidgets
 
+from beeref.config import BeeSettings
+
 from .actions import Action, actions
-from .menu_structure import MENU_SEPARATOR, menu_structure
+from .menu_structure import MENU_SEPARATOR, MenuItem, menu_structure
+
+if TYPE_CHECKING:
+    # The mixin is only ever combined with a QWidget subclass
+    _Widget = QtWidgets.QWidget
+else:
+    _Widget = object
 
 
-class ActionsMixin:
-    def actiongroup_set_enabled(self, group, value):
+class ActionsMixin(_Widget):
+    settings: BeeSettings
+    context_menu: QtWidgets.QMenu
+    toplevel_menus: list[QtWidgets.QMenu]
+    bee_actiongroups: defaultdict[str, list[QtGui.QAction]]
+    _post_create_functions: list[tuple[Callable[[bool], object], bool]]
+    _recent_files_submenu: QtWidgets.QMenu
+
+    if TYPE_CHECKING:
+        # Provided by the widget using the mixin
+        def on_action_open_recent_file(self, filename: str) -> None: ...
+
+    def actiongroup_set_enabled(self, group: str, value: bool):
         for action in self.bee_actiongroups[group]:
             action.setEnabled(value)
 
@@ -34,10 +55,10 @@ class ActionsMixin:
             menu_bar.addMenu(menu)
         return menu_bar
 
-    def _store_checkable_setting(self, key, value):
+    def _store_checkable_setting(self, key: str, value: bool):
         self.settings.setValue(key, value)
 
-    def _init_action_checkable(self, actiondef, qaction):
+    def _init_action_checkable(self, actiondef, qaction: QtGui.QAction):
         qaction.setCheckable(True)
         callback = getattr(self, actiondef.callback)
         qaction.toggled.connect(callback)
@@ -70,7 +91,9 @@ class ActionsMixin:
                 qaction.setEnabled(False)
             action.qaction = qaction
 
-    def _create_menu(self, menu, items):
+    def _create_menu(
+        self, menu: QtWidgets.QMenu, items: Sequence[MenuItem] | str
+    ) -> QtWidgets.QMenu:
         if isinstance(items, str):
             getattr(self, items)(menu)
             return menu
@@ -87,7 +110,7 @@ class ActionsMixin:
 
         return menu
 
-    def _build_recent_files(self, menu=None):
+    def _build_recent_files(self, menu: QtWidgets.QMenu | None = None):
         if menu:
             self._recent_files_submenu = menu
         self._clear_recent_files()

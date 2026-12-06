@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, mock_open, patch
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
-from beeref import commands, widgets
+from beeref import commands, utils, widgets
 from beeref.actions import actions
 from beeref.config import logfile_name
 from beeref.items import BeePixmapItem, BeeTextItem
@@ -29,7 +29,7 @@ def test_init_without_filenames(open_file_mock, qapp, commandline_args):
     parent = QtWidgets.QMainWindow()
     view = BeeGraphicsView(qapp, parent)
     open_file_mock.assert_not_called()
-    assert view.parent.windowTitle() == "BeeRef"
+    assert view.main_window.windowTitle() == "BeeRef"
     del view
 
 
@@ -93,7 +93,7 @@ def test_clear_scene(view, item):
     assert view.transform().isIdentity()
     assert view.filename is None
     view.undo_stack.clear.assert_called_once_with()
-    assert view.parent.windowTitle() == "BeeRef"
+    assert view.main_window.windowTitle() == "BeeRef"
 
 
 def test_reset_previous_transform_when_other_item(view):
@@ -140,6 +140,7 @@ def test_fit_rect_toggle_when_no_previous(fit_mock, view):
     view.verticalScrollBar().setValue(-50)
     view.fit_rect(rect, toggle_item=item)
     fit_mock.assert_called_with(rect, Qt.AspectRatioMode.KeepAspectRatio)
+    assert view.previous_transform is not None
     assert view.previous_transform["toggle_item"] == item
     assert view.previous_transform["transform"].m11() == 2
     assert isinstance(view.previous_transform["center"], QtCore.QPointF)
@@ -928,7 +929,7 @@ def test_on_action_sample_color_when_multi_selection(view, item):
 @patch("PyQt6.QtWidgets.QWidget.show")
 def test_on_action_always_on_top_checked(show_mock, destroy_mock, create_mock, view):
     view.on_action_always_on_top(True)
-    assert view.parent.windowFlags() & Qt.WindowType.WindowStaysOnTopHint
+    assert view.main_window.windowFlags() & Qt.WindowType.WindowStaysOnTopHint
     show_mock.assert_called_once()
     destroy_mock.assert_called_once()
     create_mock.assert_called_once()
@@ -939,7 +940,7 @@ def test_on_action_always_on_top_checked(show_mock, destroy_mock, create_mock, v
 @patch("PyQt6.QtWidgets.QWidget.show")
 def test_on_action_always_on_top_unchecked(show_mock, destroy_mock, create_mock, view):
     view.on_action_always_on_top(False)
-    assert not (view.parent.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
+    assert not (view.main_window.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
     show_mock.assert_called_once()
     destroy_mock.assert_called_once()
     create_mock.assert_called_once()
@@ -948,9 +949,9 @@ def test_on_action_always_on_top_unchecked(show_mock, destroy_mock, create_mock,
 def test_on_action_show_menubar(view):
     view.toplevel_menus = [QtWidgets.QMenu("Foo")]
     view.on_action_show_menubar(True)
-    assert len(view.parent.menuBar().actions()) == 1
+    assert len(view.main_window.menuBar().actions()) == 1
     view.on_action_show_menubar(False)
-    assert view.parent.menuBar().actions() == []
+    assert view.main_window.menuBar().actions() == []
 
 
 @patch("PyQt6.QtWidgets.QWidget.create")
@@ -958,7 +959,7 @@ def test_on_action_show_menubar(view):
 @patch("PyQt6.QtWidgets.QWidget.show")
 def test_on_action_show_titlebar_checked(show_mock, destroy_mock, create_mock, view):
     view.on_action_show_titlebar(True)
-    assert not (view.parent.windowFlags() & Qt.WindowType.FramelessWindowHint)
+    assert not (view.main_window.windowFlags() & Qt.WindowType.FramelessWindowHint)
     show_mock.assert_called_once()
     destroy_mock.assert_called_once()
     create_mock.assert_called_once()
@@ -969,7 +970,7 @@ def test_on_action_show_titlebar_checked(show_mock, destroy_mock, create_mock, v
 @patch("PyQt6.QtWidgets.QWidget.show")
 def test_on_action_show_titlebar_unchecked(show_mock, destroy_mock, create_mock, view):
     view.on_action_show_titlebar(False)
-    assert view.parent.windowFlags() & Qt.WindowType.FramelessWindowHint
+    assert view.main_window.windowFlags() & Qt.WindowType.FramelessWindowHint
     show_mock.assert_called_once()
     destroy_mock.assert_called_once()
     create_mock.assert_called_once()
@@ -1123,28 +1124,28 @@ def test_cancel_sample_color_mode_when_multi_selection(view, item):
 def test_update_window_title_no_changes_no_filename(clear_mock, view):
     view.filename = None
     view.update_window_title()
-    assert view.parent.windowTitle() == "BeeRef"
+    assert view.main_window.windowTitle() == "BeeRef"
 
 
 @patch("PyQt6.QtGui.QUndoStack.isClean", return_value=False)
 def test_update_window_title_changes_no_filename(clear_mock, view):
     view.filename = None
     view.update_window_title()
-    assert view.parent.windowTitle() == "[Untitled]* - BeeRef"
+    assert view.main_window.windowTitle() == "[Untitled]* - BeeRef"
 
 
 @patch("PyQt6.QtGui.QUndoStack.isClean", return_value=True)
 def test_update_window_title_no_changes_filename(clear_mock, view):
     view.filename = "test.bee"
     view.update_window_title()
-    assert view.parent.windowTitle() == "test.bee - BeeRef"
+    assert view.main_window.windowTitle() == "test.bee - BeeRef"
 
 
 @patch("PyQt6.QtGui.QUndoStack.isClean", return_value=False)
 def test_update_window_title_changes_filename(clear_mock, view):
     view.filename = "test.bee"
     view.update_window_title()
-    assert view.parent.windowTitle() == "test.bee* - BeeRef"
+    assert view.main_window.windowTitle() == "test.bee* - BeeRef"
 
 
 @patch("beeref.view.BeeGraphicsView.recalc_scene_rect")
@@ -1380,7 +1381,7 @@ def test_mouse_press_sample_color_when_color(mouse_event_mock, notification_mock
     event.button.return_value = Qt.MouseButton.LeftButton
 
     view.mousePressEvent(event)
-    assert QtWidgets.QApplication.clipboard().text() == "#ff0000"
+    assert utils.clipboard().text() == "#ff0000"
     notification_mock.assert_called_once_with(
         view, "Copied color to clipboard: #ff0000"
     )
@@ -1401,7 +1402,7 @@ def test_mouse_press_sample_color_when_color_with_alpha(
     event.button.return_value = Qt.MouseButton.LeftButton
 
     view.mousePressEvent(event)
-    assert QtWidgets.QApplication.clipboard().text() == "#ff000064"
+    assert utils.clipboard().text() == "#ff000064"
     notification_mock.assert_called_once_with(
         view, "Copied color to clipboard: #ff000064"
     )
@@ -1538,7 +1539,7 @@ def test_mouse_move_sample_color(mouse_event_mock, view):
     event.position.return_value = QtCore.QPointF(10.0, 18.0)
     view.mouseMoveEvent(event)
     view.scene.sample_color_at.assert_called_once()
-    view.sample_color_widget.update.assert_called_once_with(
+    view.sample_color_widget.update_sample.assert_called_once_with(
         QtCore.QPointF(10.0, 18.0), QtGui.QColor(255, 0, 0, 255)
     )
     mouse_event_mock.assert_not_called()

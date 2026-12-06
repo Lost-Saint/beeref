@@ -120,7 +120,7 @@ def test_keyboard_shortcuts_delegate_setmodeldata(view):
 
 def test_keyboard_shortcuts_model_columncount():
     model = KeyboardShortcutsModel()
-    assert model.columnCount(None) == 4
+    assert model.columnCount() == 4
 
 
 @patch(
@@ -134,7 +134,7 @@ def test_keyboard_shortcuts_model_columncount():
 )
 def test_keyboard_shortcuts_model_rowcount():
     model = KeyboardShortcutsModel()
-    assert model.rowCount(None) == 2
+    assert model.rowCount() == 2
 
 
 def test_keyboard_shortcuts_model_data_gets_text():
@@ -281,7 +281,7 @@ def test_keyboard_shortcuts_model_setdata_saves():
                 column=MagicMock(return_value=2), row=MagicMock(return_value=0)
             ),
             value=QtGui.QKeySequence("Ctrl+B"),
-            role=None,
+            role=QtCore.Qt.ItemDataRole.EditRole,
         )
         assert action.get_shortcuts() == ["Ctrl+B"]
 
@@ -295,7 +295,7 @@ def test_keyboard_shortcuts_model_setdata_saves_second_shortcut():
                 column=MagicMock(return_value=3), row=MagicMock(return_value=0)
             ),
             value=QtGui.QKeySequence("Ctrl+B"),
-            role=None,
+            role=QtCore.Qt.ItemDataRole.EditRole,
         )
         assert action.get_shortcuts() == ["Ctrl+F", "Ctrl+B"]
 
@@ -309,7 +309,7 @@ def test_keyboard_shortcuts_model_setdata_saves_second_shortcut_no_first():
                 column=MagicMock(return_value=3), row=MagicMock(return_value=0)
             ),
             value=QtGui.QKeySequence("Ctrl+B"),
-            role=None,
+            role=QtCore.Qt.ItemDataRole.EditRole,
         )
         assert action.get_shortcuts() == ["Ctrl+B"]
 
@@ -323,7 +323,7 @@ def test_keyboard_shortcuts_model_setdata_removes_duplicate():
                 column=MagicMock(return_value=3), row=MagicMock(return_value=0)
             ),
             value=QtGui.QKeySequence("Ctrl+B"),
-            role=None,
+            role=QtCore.Qt.ItemDataRole.EditRole,
         )
         assert action.get_shortcuts() == ["Ctrl+B"]
 
@@ -333,12 +333,12 @@ def test_keyboard_shortcuts_model_setdata_remove_from_other():
     a2 = Action(id="bar", text="Bar", shortcuts=["Ctrl+B"])
     with patch("beeref.widgets.controls.keyboard.actions", ActionList([a1, a2])):
         model = KeyboardShortcutsModel()
-        model.setData(
+        model.set_data_with_conflict(
             index=MagicMock(
                 column=MagicMock(return_value=2), row=MagicMock(return_value=0)
             ),
             value=QtGui.QKeySequence("Ctrl+B"),
-            role=None,
+            role=QtCore.Qt.ItemDataRole.EditRole,
             remove_from_other=a2,
         )
         assert a1.get_shortcuts() == ["Ctrl+B"]
@@ -414,7 +414,9 @@ def test_keyboard_shortcuts_proxy_setdata_saves_correct_filtered_index():
         proxy = KeyboardShortcutsProxy()
         proxy.setFilterFixedString("b")
         proxy.setData(
-            index=proxy.index(1, 2), value=QtGui.QKeySequence("Ctrl+B"), role=None
+            proxy.index(1, 2),
+            QtGui.QKeySequence("Ctrl+B"),
+            QtCore.Qt.ItemDataRole.EditRole,
         )
         assert a1.get_shortcuts() == []
         assert a2.get_shortcuts() == []
@@ -426,10 +428,10 @@ def test_keyboard_shortcuts_proxy_setdata_remove_from_other():
     a2 = Action(id="bar", text="Bar", shortcuts=["Ctrl+B"])
     with patch("beeref.widgets.controls.keyboard.actions", ActionList([a1, a2])):
         proxy = KeyboardShortcutsProxy()
-        proxy.setData(
+        proxy.set_data_with_conflict(
             index=proxy.index(0, 2),
             value=QtGui.QKeySequence("Ctrl+B"),
-            role=None,
+            role=QtCore.Qt.ItemDataRole.EditRole,
             remove_from_other=a2,
         )
         assert a1.get_shortcuts() == ["Ctrl+B"]

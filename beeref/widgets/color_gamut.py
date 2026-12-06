@@ -10,13 +10,13 @@ logger = logging.getLogger(__name__)
 class GamutPainterThread(QtCore.QThread):
     """Dedicated thread for drawing the gamut image."""
 
-    finished = QtCore.pyqtSignal(QtGui.QImage)
+    finished = QtCore.pyqtSignal(QtGui.QImage, arguments=[])
     radius = 250
 
-    def __init__(self, parent, item):
+    def __init__(self, gamut_widget: GamutWidget, item):
         super().__init__()
         self.item = item
-        self.parent = parent
+        self.gamut_widget = gamut_widget
 
     def run(self):
         logger.debug("Start drawing gamut image...")
@@ -32,10 +32,10 @@ class GamutPainterThread(QtCore.QThread):
         painter.setPen(Qt.PenStyle.NoPen)
         center = QtCore.QPoint(self.radius, self.radius)
         painter.drawEllipse(center, self.radius, self.radius)
-        logger.debug(f"Threshold: {self.parent.threshold}")
+        logger.debug(f"Threshold: {self.gamut_widget.threshold}")
 
         for (hue, saturation), count in self.item.color_gamut.items():
-            if count < self.parent.threshold:
+            if count < self.gamut_widget.threshold:
                 continue
             hypotenuse = saturation / 255 * self.radius
             angle = math.radians(-90 - hue)
@@ -51,8 +51,9 @@ class GamutPainterThread(QtCore.QThread):
 
 
 class GamutWidget(QtWidgets.QWidget):
-    def __init__(self, parent, item):
+    def __init__(self, parent: GamutDialog, item):
         super().__init__(parent)
+        self.dialog = parent
         self.item = item
         self.image = None
         self.worker = GamutPainterThread(self, item)
@@ -61,7 +62,7 @@ class GamutWidget(QtWidgets.QWidget):
 
     @property
     def threshold(self):
-        return self.parent().threshold_input.value()
+        return self.dialog.threshold_input.value()
 
     def on_gamut_finished(self, image):
         logger.debug("Gamut image update received")

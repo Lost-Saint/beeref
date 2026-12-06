@@ -1,9 +1,10 @@
 import logging
+from typing import cast
 
-from PyQt6 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 from beeref import constants
-from beeref.actions.actions import actions
+from beeref.actions.actions import Action, actions
 from beeref.config import KeyboardSettings, settings_events
 
 logger = logging.getLogger(__name__)
@@ -61,7 +62,8 @@ class KeyboardShortcutsDelegate(QtWidgets.QStyledItemDelegate):
         return KeyboardShortcutsEditor(parent, index)
 
     def setModelData(self, editor, model, index):
-        model.setData(
+        proxy = cast(KeyboardShortcutsProxy, model)
+        proxy.set_data_with_conflict(
             index,
             editor.keySequence(),
             QtCore.Qt.ItemDataRole.EditRole,
@@ -78,13 +80,17 @@ class KeyboardShortcutsModel(QtCore.QAbstractTableModel):
         super().__init__()
         self.settings = KeyboardSettings()
 
-    def rowCount(self, parent):
+    def rowCount(self, parent: QtCore.QModelIndex | None = None) -> int:
         return len(actions)
 
-    def columnCount(self, parent):
+    def columnCount(self, parent: QtCore.QModelIndex | None = None) -> int:
         return len(self.HEADER)
 
-    def data(self, index, role):
+    def data(
+        self,
+        index: QtCore.QModelIndex,
+        role: int = QtCore.Qt.ItemDataRole.DisplayRole,
+    ) -> object | None:
         if role in (
             QtCore.Qt.ItemDataRole.DisplayRole,
             QtCore.Qt.ItemDataRole.EditRole,
@@ -108,7 +114,23 @@ class KeyboardShortcutsModel(QtCore.QAbstractTableModel):
                 default = default or "Not set"
                 return f"Default: {default}"
 
-    def setData(self, index, value, role, remove_from_other=None):
+    def setData(
+        self,
+        index: QtCore.QModelIndex,
+        value: object,
+        role: int = QtCore.Qt.ItemDataRole.EditRole,
+    ) -> bool:
+        return self.set_data_with_conflict(index, value, role)
+
+    def set_data_with_conflict(
+        self,
+        index: QtCore.QModelIndex,
+        value: object,
+        role: int,
+        remove_from_other: Action | None = None,
+    ) -> bool:
+        if not isinstance(value, QtGui.QKeySequence):
+            return False
         action = actions[index.row()]
         shortcuts = action.get_shortcuts() + [None, None]
         shortcuts[index.column() - 2] = value.toString()
@@ -131,7 +153,12 @@ class KeyboardShortcutsModel(QtCore.QAbstractTableModel):
 
         return True
 
-    def headerData(self, section, orientation, role):
+    def headerData(
+        self,
+        section: int,
+        orientation: QtCore.Qt.Orientation,
+        role: int = QtCore.Qt.ItemDataRole.DisplayRole,
+    ) -> object | None:
         if (
             role == QtCore.Qt.ItemDataRole.DisplayRole
             and orientation == QtCore.Qt.Orientation.Horizontal
@@ -154,29 +181,43 @@ class KeyboardShortcutsProxy(QtCore.QSortFilterProxyModel):
         self.setSourceModel(KeyboardShortcutsModel())
         self.setFilterCaseSensitivity(QtCore.Qt.CaseSensitivity.CaseInsensitive)
 
-    def setData(self, index, value, role, remove_from_other=None):
-        result = self.sourceModel().setData(
-            self.mapToSource(index), value, role, remove_from_other=remove_from_other
-        )
-        return result
+    def set_data_with_conflict(
+        self,
+        index: QtCore.QModelIndex,
+        value: object,
+        role: int,
+        remove_from_other: Action | None = None,
+    ) -> bool:
+        source_model = self.sourceModel()
+        if isinstance(source_model, KeyboardShortcutsModel):
+            return source_model.set_data_with_conflict(
+                self.mapToSource(index),
+                value,
+                role,
+                remove_from_other=remove_from_other,
+            )
+        return False
 
 
 class KeyboardShortcutsView(QtWidgets.QTableView):
+    proxy: KeyboardShortcutsProxy
+
     def __init__(self, parent):
         super().__init__(parent)
         self.setMinimumSize(QtCore.QSize(400, 200))
         self.setItemDelegate(KeyboardShortcutsDelegate())
         self.setShowGrid(False)
-        self.setModel(KeyboardShortcutsProxy())
-        self.horizontalHeader().setSectionResizeMode(
-            0, QtWidgets.QHeaderView.ResizeMode.Stretch
-        )
-        self.horizontalHeader().setSectionResizeMode(
-            1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents
-        )
+        self.proxy = KeyboardShortcutsProxy()
+        self.setModel(self.proxy)
+        if header := self.horizontalHeader():
+            header.setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.Stretch)
+            header.setSectionResizeMode(
+                1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents
+            )
         self.setSelectionMode(QtWidgets.QHeaderView.SelectionMode.SingleSelection)
         self.setAlternatingRowColors(True)
         settings_events.restore_defaults.connect(self.on_restore_defaults)
 
     def on_restore_defaults(self):
-        self.viewport().update()
+        if viewport := self.viewport():
+            viewport.update()

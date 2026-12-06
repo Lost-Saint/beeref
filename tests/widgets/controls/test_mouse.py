@@ -628,7 +628,7 @@ def test_mouse_delegate_setmodeldata(view):
 
 def test_mouse_model_columncount():
     model = MouseModel()
-    assert model.columnCount(None) == 5
+    assert model.columnCount() == 5
 
 
 def test_mouse_model_rowcount():
@@ -653,7 +653,7 @@ def test_mouse_model_rowcount():
         "beeref.config.controls.KeyboardSettings.MOUSE_ACTIONS", ActionList([a1, a2])
     ):
         model = MouseModel()
-        assert model.rowCount(None) == 2
+        assert model.rowCount() == 2
 
 
 def test_mouse_model_headerdata():
@@ -1187,7 +1187,7 @@ def test_mouse_model_setdate_saves_inverted():
             column=MagicMock(return_value=4), row=MagicMock(return_value=0)
         ),
         value=Qt.CheckState.Checked.value,
-        role=None,
+        role=Qt.ItemDataRole.CheckStateRole,
     )
     assert action.get_inverted() is True
 
@@ -1212,7 +1212,7 @@ def test_mouse_model_setdata_saves_controls():
             column=MagicMock(return_value=3), row=MagicMock(return_value=0)
         ),
         value={"button": "Middle", "modifiers": ["Ctrl"]},
-        role=None,
+        role=Qt.ItemDataRole.EditRole,
     )
 
     assert action.get_button() == "Middle"
@@ -1242,12 +1242,12 @@ def test_mouse_model_setdata_saves_controls_and_removes_from_other():
     ):
         model = MouseModel()
 
-    model.setData(
+    model.set_data_with_conflict(
         index=MagicMock(
             column=MagicMock(return_value=3), row=MagicMock(return_value=0)
         ),
         value={"button": "Middle", "modifiers": ["Ctrl"]},
-        role=None,
+        role=Qt.ItemDataRole.EditRole,
         remove_from_other=a2,
     )
 
@@ -1365,9 +1365,9 @@ def test_mouse_proxy_setdata_saves_correct_filtered_index():
 
     proxy.setFilterFixedString("b")
     proxy.setData(
-        index=proxy.index(1, 3),
-        value={"button": "Left", "modifiers": ["Ctrl", "Alt"]},
-        role=None,
+        proxy.index(1, 3),
+        {"button": "Left", "modifiers": ["Ctrl", "Alt"]},
+        Qt.ItemDataRole.EditRole,
     )
 
     assert a3.get_button() == "Left"
@@ -1397,10 +1397,10 @@ def test_mouse_proxy_setdata_remove_from_other():
     ):
         proxy = MouseProxy()
 
-    proxy.setData(
+    proxy.set_data_with_conflict(
         index=proxy.index(0, 3),
         value={"button": "Left", "modifiers": ["Ctrl", "Alt"]},
-        role=None,
+        role=Qt.ItemDataRole.EditRole,
         remove_from_other=a2,
     )
 

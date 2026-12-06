@@ -1,5 +1,6 @@
 import logging
 from functools import partial
+from typing import TypedDict, cast
 
 from PyQt6 import QtCore, QtWidgets
 
@@ -20,12 +21,12 @@ class MouseControlsEditor(MouseControlsEditorBase):
         )
         self.old_button = self.action.get_button()
 
-        self.layout.addWidget(QtWidgets.QLabel("Mouse Button:"))
+        self.dialog_layout.addWidget(QtWidgets.QLabel("Mouse Button:"))
         self.button_input = QtWidgets.QComboBox(parent=parent)
         self.button_input.insertItems(0, self.action.BUTTON_MAP.keys())
         values = list(self.action.BUTTON_MAP.keys())
         self.button_input.setCurrentIndex(values.index(self.old_button))
-        self.layout.addWidget(self.button_input)
+        self.dialog_layout.addWidget(self.button_input)
 
         self.init_modifiers_input()
         self.init_button_row()
@@ -83,9 +84,18 @@ class MouseControlsEditor(MouseControlsEditorBase):
         self.set_modifiers(self.old_modifiers)
 
 
+class MouseControlData(TypedDict, closed=True):
+    button: str
+    modifiers: list[str]
+
+
+class MouseEditorWidget(QtWidgets.QWidget):
+    editor: MouseControlsEditor
+
+
 class MouseDelegate(QtWidgets.QStyledItemDelegate):
     def createEditor(self, parent, option, index):
-        widget = QtWidgets.QWidget(parent)
+        widget = MouseEditorWidget(parent)
         widget.editor = MouseControlsEditor(widget, index)
         widget.editor.saved.connect(
             partial(self.setModelData, widget, index.model(), index)
@@ -95,7 +105,8 @@ class MouseDelegate(QtWidgets.QStyledItemDelegate):
     def setModelData(self, editor, model, index):
         editor = editor.editor
         if editor.result() == QtWidgets.QDialog.DialogCode.Accepted:
-            model.setData(
+            proxy = cast(MouseProxy, model)
+            proxy.set_data_with_conflict(
                 index,
                 {"button": editor.get_button(), "modifiers": editor.get_modifiers()},
                 QtCore.Qt.ItemDataRole.EditRole,
@@ -117,9 +128,18 @@ class MouseModel(MouseControlsModelBase):
     def __init__(self):
         super().__init__(KeyboardSettings.MOUSE_ACTIONS)
 
-    def set_data_on_action(self, action, value):
-        action.set_button(value["button"])
-        action.set_modifiers(value["modifiers"])
+    def set_data_on_action(self, action, value: object) -> None:
+        if isinstance(value, dict):
+            button = value.get("button")
+            modifiers = value.get("modifiers")
+            if (
+                isinstance(button, str)
+                and isinstance(modifiers, list)
+                and all(isinstance(modifier, str) for modifier in modifiers)
+            ):
+                control_data = cast(MouseControlData, value)
+                action.set_button(control_data["button"])
+                action.set_modifiers(control_data["modifiers"])
 
 
 class MouseProxy(QtCore.QSortFilterProxyModel):
@@ -128,29 +148,37 @@ class MouseProxy(QtCore.QSortFilterProxyModel):
         self.setSourceModel(MouseModel())
         self.setFilterCaseSensitivity(QtCore.Qt.CaseSensitivity.CaseInsensitive)
 
-    def setData(self, index, value, role, remove_from_other=None):
-        result = self.sourceModel().setData(
-            self.mapToSource(index), value, role, remove_from_other=remove_from_other
-        )
-        return result
+    def set_data_with_conflict(self, index, value, role, remove_from_other=None):
+        source_model = self.sourceModel()
+        if isinstance(source_model, MouseModel):
+            return source_model.set_data_with_conflict(
+                self.mapToSource(index),
+                value,
+                role,
+                remove_from_other=remove_from_other,
+            )
+        return False
 
 
 class MouseView(QtWidgets.QTableView):
+    proxy: MouseProxy
+
     def __init__(self, parent):
         super().__init__(parent)
         self.setMinimumSize(QtCore.QSize(400, 200))
         self.setItemDelegate(MouseDelegate())
         self.setShowGrid(False)
-        self.setModel(MouseProxy())
-        self.horizontalHeader().setSectionResizeMode(
-            0, QtWidgets.QHeaderView.ResizeMode.Stretch
-        )
-        self.horizontalHeader().setSectionResizeMode(
-            1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents
-        )
+        self.proxy = MouseProxy()
+        self.setModel(self.proxy)
+        if header := self.horizontalHeader():
+            header.setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.Stretch)
+            header.setSectionResizeMode(
+                1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents
+            )
         self.setSelectionMode(QtWidgets.QHeaderView.SelectionMode.SingleSelection)
         self.setAlternatingRowColors(True)
         settings_events.restore_defaults.connect(self.on_restore_defaults)
 
     def on_restore_defaults(self):
-        self.viewport().update()
+        if viewport := self.viewport():
+            viewport.update()

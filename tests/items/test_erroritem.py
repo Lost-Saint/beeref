@@ -2,6 +2,7 @@ from unittest.mock import MagicMock, patch
 
 from PyQt6 import QtCore, QtWidgets
 
+from beeref import utils
 from beeref.items import BeeErrorItem, item_registry
 
 
@@ -87,7 +88,7 @@ def test_create_copy(qapp):
 
 
 def test_item_to_clipboard(qapp):
-    clipboard = QtWidgets.QApplication.clipboard()
+    clipboard = utils.clipboard()
     item = BeeErrorItem("foo bar")
     item.copy_to_clipboard(clipboard)
     assert clipboard.text() == "foo bar"

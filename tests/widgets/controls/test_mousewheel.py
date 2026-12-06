@@ -371,7 +371,7 @@ def test_mousewheel_delegate_setmodeldata(view):
 
 def test_mousewheel_model_columncount():
     model = MouseWheelModel()
-    assert model.columnCount(None) == 4
+    assert model.columnCount() == 4
 
 
 def test_mousewheel_model_rowcount():
@@ -387,7 +387,7 @@ def test_mousewheel_model_rowcount():
         ActionList([a1, a2]),
     ):
         model = MouseWheelModel()
-        assert model.rowCount(None) == 2
+        assert model.rowCount() == 2
 
 
 def test_mousewheel_model_headerdata():
@@ -775,7 +775,7 @@ def test_mousewheel_model_setdate_saves_inverted():
             column=MagicMock(return_value=3), row=MagicMock(return_value=0)
         ),
         value=Qt.CheckState.Checked.value,
-        role=None,
+        role=Qt.ItemDataRole.CheckStateRole,
     )
     assert action.get_inverted() is True
 
@@ -796,7 +796,7 @@ def test_mousewheel_model_setdata_saves_controls():
             column=MagicMock(return_value=2), row=MagicMock(return_value=0)
         ),
         value=["Ctrl"],
-        role=None,
+        role=Qt.ItemDataRole.EditRole,
     )
 
     assert action.get_modifiers() == ["Ctrl"]
@@ -816,12 +816,12 @@ def test_mousewheel_model_setdata_saves_controls_and_removes_from_other():
     ):
         model = MouseWheelModel()
 
-    model.setData(
+    model.set_data_with_conflict(
         index=MagicMock(
             column=MagicMock(return_value=2), row=MagicMock(return_value=0)
         ),
         value=["Ctrl"],
-        role=None,
+        role=Qt.ItemDataRole.EditRole,
         remove_from_other=a2,
     )
 
@@ -891,7 +891,7 @@ def test_mousewheel_proxy_setdata_saves_correct_filtered_index():
         proxy = MouseWheelProxy()
 
     proxy.setFilterFixedString("b")
-    proxy.setData(index=proxy.index(1, 2), value=["Ctrl", "Alt"], role=None)
+    proxy.setData(proxy.index(1, 2), ["Ctrl", "Alt"], Qt.ItemDataRole.EditRole)
 
     assert a3.get_modifiers() == ["Ctrl", "Alt"]
 
@@ -910,10 +910,10 @@ def test_mousewheel_proxy_setdata_remove_from_other():
     ):
         proxy = MouseWheelProxy()
 
-    proxy.setData(
+    proxy.set_data_with_conflict(
         index=proxy.index(0, 2),
         value=["Ctrl", "Alt"],
-        role=None,
+        role=Qt.ItemDataRole.EditRole,
         remove_from_other=a2,
     )
 

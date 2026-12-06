@@ -1,5 +1,6 @@
 import logging
 from functools import partial
+from typing import cast
 
 from PyQt6 import QtCore, QtWidgets
 
@@ -38,9 +39,13 @@ class MouseWheelModifiersEditor(MouseControlsEditorBase):
         self.set_modifiers(self.old_modifiers)
 
 
+class MouseWheelEditorWidget(QtWidgets.QWidget):
+    editor: MouseWheelModifiersEditor
+
+
 class MouseWheelDelegate(QtWidgets.QStyledItemDelegate):
     def createEditor(self, parent, option, index):
-        widget = QtWidgets.QWidget(parent)
+        widget = MouseWheelEditorWidget(parent)
         widget.editor = MouseWheelModifiersEditor(widget, index)
         widget.editor.saved.connect(
             partial(self.setModelData, widget, index.model(), index)
@@ -50,7 +55,8 @@ class MouseWheelDelegate(QtWidgets.QStyledItemDelegate):
     def setModelData(self, editor, model, index):
         editor = editor.editor
         if editor.result() == QtWidgets.QDialog.DialogCode.Accepted:
-            model.setData(
+            proxy = cast(MouseWheelProxy, model)
+            proxy.set_data_with_conflict(
                 index,
                 editor.get_modifiers(),
                 QtCore.Qt.ItemDataRole.EditRole,
@@ -71,8 +77,11 @@ class MouseWheelModel(MouseControlsModelBase):
     def __init__(self):
         super().__init__(KeyboardSettings.MOUSEWHEEL_ACTIONS)
 
-    def set_data_on_action(self, action, value):
-        action.set_modifiers(value)
+    def set_data_on_action(self, action, value: object) -> None:
+        if isinstance(value, list) and all(
+            isinstance(modifier, str) for modifier in value
+        ):
+            action.set_modifiers(value)
 
 
 class MouseWheelProxy(QtCore.QSortFilterProxyModel):
@@ -81,29 +90,37 @@ class MouseWheelProxy(QtCore.QSortFilterProxyModel):
         self.setSourceModel(MouseWheelModel())
         self.setFilterCaseSensitivity(QtCore.Qt.CaseSensitivity.CaseInsensitive)
 
-    def setData(self, index, value, role, remove_from_other=None):
-        result = self.sourceModel().setData(
-            self.mapToSource(index), value, role, remove_from_other=remove_from_other
-        )
-        return result
+    def set_data_with_conflict(self, index, value, role, remove_from_other=None):
+        source_model = self.sourceModel()
+        if isinstance(source_model, MouseWheelModel):
+            return source_model.set_data_with_conflict(
+                self.mapToSource(index),
+                value,
+                role,
+                remove_from_other=remove_from_other,
+            )
+        return False
 
 
 class MouseWheelView(QtWidgets.QTableView):
+    proxy: MouseWheelProxy
+
     def __init__(self, parent):
         super().__init__(parent)
         self.setMinimumSize(QtCore.QSize(400, 200))
         self.setItemDelegate(MouseWheelDelegate())
         self.setShowGrid(False)
-        self.setModel(MouseWheelProxy())
-        self.horizontalHeader().setSectionResizeMode(
-            0, QtWidgets.QHeaderView.ResizeMode.Stretch
-        )
-        self.horizontalHeader().setSectionResizeMode(
-            1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents
-        )
+        self.proxy = MouseWheelProxy()
+        self.setModel(self.proxy)
+        if header := self.horizontalHeader():
+            header.setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.Stretch)
+            header.setSectionResizeMode(
+                1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents
+            )
         self.setSelectionMode(QtWidgets.QHeaderView.SelectionMode.SingleSelection)
         self.setAlternatingRowColors(True)
         settings_events.restore_defaults.connect(self.on_restore_defaults)
 
     def on_restore_defaults(self):
-        self.viewport().update()
+        if viewport := self.viewport():
+            viewport.update()
