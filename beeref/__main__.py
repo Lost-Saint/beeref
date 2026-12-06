@@ -25,7 +25,7 @@ from PyQt6 import QtCore, QtWidgets
 
 from beeref import constants
 from beeref.assets import BeeAssets
-from beeref.config import CommandlineArgs, BeeSettings, logfile_name
+from beeref.config import BeeSettings, CommandlineArgs, logfile_name
 from beeref.utils import create_palette_from_dict
 from beeref.view import BeeGraphicsView
 
@@ -54,7 +54,7 @@ class BeeRefMainWindow(QtWidgets.QMainWindow):
         self.setWindowIcon(BeeAssets().logo)
         self.view = BeeGraphicsView(app, self)
         default_window_size = QtCore.QSize(500, 300)
-        geom = self.view.settings.value('MainWindow/geometry')
+        geom = self.view.settings.value("MainWindow/geometry")
         if geom is None:
             self.resize(default_window_size)
         else:
@@ -65,7 +65,7 @@ class BeeRefMainWindow(QtWidgets.QMainWindow):
 
     def closeEvent(self, event):
         geom = self.saveGeometry()
-        self.view.settings.setValue('MainWindow/geometry', geom)
+        self.view.settings.setValue("MainWindow/geometry", geom)
         event.accept()
 
     def __del__(self):
@@ -77,22 +77,23 @@ def safe_timer(timeout, func, *args, **kwargs):
     overlapping calls.
     See: http://ralsina.me/weblog/posts/BB974.html
     """
+
     def timer_event():
         try:
             func(*args, **kwargs)
         finally:
             QtCore.QTimer.singleShot(timeout, timer_event)
+
     QtCore.QTimer.singleShot(timeout, timer_event)
 
 
 def handle_sigint(signum, frame):
-    logger.info('Received interrupt. Exiting...')
+    logger.info("Received interrupt. Exiting...")
     QtWidgets.QApplication.quit()
 
 
 def handle_uncaught_exception(exc_type, exc, traceback):
-    logger.critical('Unhandled exception',
-                    exc_info=(exc_type, exc, traceback))
+    logger.critical("Unhandled exception", exc_info=(exc_type, exc, traceback))
     QtWidgets.QApplication.quit()
 
 
@@ -100,13 +101,13 @@ sys.excepthook = handle_uncaught_exception
 
 
 def main():
-    logger.info(f'Starting {constants.APPNAME} version {constants.VERSION}')
-    logger.debug('System: %s', ' '.join(platform.uname()))
-    logger.debug('Python: %s', platform.python_version())
-    logger.debug('LD_LIBRARY_PATH: %s', os.environ.get('LD_LIBRARY_PATH'))
+    logger.info(f"Starting {constants.APPNAME} version {constants.VERSION}")
+    logger.debug("System: %s", " ".join(platform.uname()))
+    logger.debug("Python: %s", platform.python_version())
+    logger.debug("LD_LIBRARY_PATH: %s", os.environ.get("LD_LIBRARY_PATH"))
     settings = BeeSettings()
-    logger.info(f'Using settings: {settings.fileName()}')
-    logger.info(f'Logging to: {logfile_name()}')
+    logger.info(f"Using settings: {settings.fileName()}")
+    logger.info(f"Logging to: {logfile_name()}")
     settings.on_startup()
     args = CommandlineArgs(with_check=True)  # Force checking
     assert not args.debug_raise_error, args.debug_raise_error
@@ -115,7 +116,7 @@ def main():
     app = BeeRefApplication(sys.argv)
     palette = create_palette_from_dict(constants.COLORS)
     app.setPalette(palette)
-    bee = BeeRefMainWindow(app)  # NOQA:F841
+    bee = BeeRefMainWindow(app)
 
     signal.signal(signal.SIGINT, handle_sigint)
     # Repeatedly run python-noop to give the interpreter time to
@@ -125,9 +126,9 @@ def main():
     app.exec()
     del bee
     del app
-    logger.debug('BeeRef closed')
+    logger.debug("BeeRef closed")
     QtCore.qInstallMessageHandler(None)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()  # pragma: no cover

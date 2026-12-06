@@ -13,14 +13,14 @@
 # You should have received a copy of the GNU General Public License
 # along with BeeRef.  If not, see <https://www.gnu.org/licenses/>.
 
+import os.path
 from collections import defaultdict
 from functools import partial
-import os.path
 
 from PyQt6 import QtGui, QtWidgets
 
 from .actions import Action, actions
-from .menu_structure import menu_structure, MENU_SEPARATOR
+from .menu_structure import MENU_SEPARATOR, menu_structure
 
 
 class ActionsMixin:
@@ -65,7 +65,8 @@ class ActionsMixin:
             qaction.setChecked(val)
             self._post_create_functions.append((callback, val))
             qaction.toggled.connect(
-                partial(self._store_checkable_setting, settings_key))
+                partial(self._store_checkable_setting, settings_key)
+            )
 
     def _create_actions(self):
         for action in actions.values():
@@ -95,10 +96,10 @@ class ActionsMixin:
             if item == MENU_SEPARATOR:
                 menu.addSeparator()
             if isinstance(item, dict):
-                submenu = menu.addMenu(item['menu'])
+                submenu = menu.addMenu(item["menu"])
                 if menu == self.context_menu:
                     self.toplevel_menus.append(submenu)
-                self._create_menu(submenu, item['items'])
+                self._create_menu(submenu, item["items"])
 
         return menu
 
@@ -111,12 +112,14 @@ class ActionsMixin:
         items = []
 
         for i in range(10):
-            action_id = f'recent_files_{i}'
+            action_id = f"recent_files_{i}"
             key = 0 if i == 9 else i + 1
-            action = Action(id=action_id,
-                            menu_id='_build_recent_files',
-                            text=f'File {i + 1}',
-                            shortcuts=[f'Ctrl+{key}'])
+            action = Action(
+                id=action_id,
+                menu_id="_build_recent_files",
+                text=f"File {i + 1}",
+                shortcuts=[f"Ctrl+{key}"],
+            )
             actions[action_id] = action
 
             if i < len(files):
@@ -124,7 +127,8 @@ class ActionsMixin:
                 qaction = QtGui.QAction(os.path.basename(filename), self)
                 qaction.setShortcuts(action.get_shortcuts())
                 qaction.triggered.connect(
-                    partial(self.on_action_open_recent_file, filename))
+                    partial(self.on_action_open_recent_file, filename)
+                )
                 self.addAction(qaction)
                 action.qaction = qaction
                 self._recent_files_submenu.addAction(qaction)
@@ -135,5 +139,5 @@ class ActionsMixin:
             self.removeAction(action)
         self._recent_files_submenu.clear()
         for key in list(actions.keys()):
-            if key.startswith('recent_files_'):
+            if key.startswith("recent_files_"):
                 actions[key].qaction = None

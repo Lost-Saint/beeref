@@ -1,4 +1,4 @@
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 from PyQt6 import QtCore, QtGui
 from PyQt6.QtCore import Qt
@@ -7,10 +7,10 @@ from beeref.items import BeePixmapItem
 from beeref.selection import MultiSelectItem
 
 
-@patch('beeref.selection.SelectableMixin.init_selectable')
+@patch("beeref.selection.SelectableMixin.init_selectable")
 def test_init(selectable_mock):
     item = MultiSelectItem()
-    assert hasattr(item, 'save_id') is False
+    assert hasattr(item, "save_id") is False
     selectable_mock.assert_called_once()
 
 
@@ -25,12 +25,12 @@ def test_paint():
 
 def test_has_selection_outline():
     item = MultiSelectItem()
-    item.has_selection_outline() is True
+    assert item.has_selection_outline() is True
 
 
 def test_has_selection_handles():
     item = MultiSelectItem()
-    item.has_selection_handles() is True
+    assert item.has_selection_handles() is True
 
 
 def test_selection_action_items(view):
@@ -103,25 +103,24 @@ def test_fit_selection_area():
     assert item.isSelected() is True
 
 
-@patch('PyQt6.QtWidgets.QGraphicsRectItem.mousePressEvent')
+@patch("PyQt6.QtWidgets.QGraphicsRectItem.mousePressEvent")
 def test_mouse_press_event_when_ctrl_leftclick(mouse_mock):
     item = MultiSelectItem()
     item.fit_selection_area(QtCore.QRectF(0, 0, 100, 80))
     event = MagicMock(
         button=MagicMock(return_value=Qt.MouseButton.LeftButton),
-        modifiers=MagicMock(
-            return_value=Qt.KeyboardModifier.ControlModifier))
+        modifiers=MagicMock(return_value=Qt.KeyboardModifier.ControlModifier),
+    )
     item.mousePressEvent(event)
     event.ignore.assert_called_once()
     mouse_mock.assert_not_called()
 
 
-@patch('beeref.selection.SelectableMixin.mousePressEvent')
+@patch("beeref.selection.SelectableMixin.mousePressEvent")
 def test_mouse_press_event_when_leftclick(mouse_mock):
     item = MultiSelectItem()
     item.fit_selection_area(QtCore.QRectF(0, 0, 100, 80))
-    event = MagicMock(
-        button=MagicMock(return_value=Qt.MouseButton.LeftButton))
+    event = MagicMock(button=MagicMock(return_value=Qt.MouseButton.LeftButton))
     item.mousePressEvent(event)
     event.ignore.assert_not_called()
     mouse_mock.assert_called_once_with(event)

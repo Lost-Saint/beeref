@@ -1,20 +1,20 @@
 from PyQt6 import QtGui
 
-from beeref.items import sort_by_filename, BeePixmapItem, BeeTextItem
+from beeref.items import BeePixmapItem, BeeTextItem, sort_by_filename
 
 
 def test_sort_by_filename(view):
     item1 = BeePixmapItem(QtGui.QImage())
 
     item2 = BeePixmapItem(QtGui.QImage())
-    item2.filename = 'foo.png'
+    item2.filename = "foo.png"
     item2.save_id = 66
 
     item3 = BeePixmapItem(QtGui.QImage())
     item3.save_id = 33
 
     item4 = BeePixmapItem(QtGui.QImage())
-    item4.filename = 'bar.png'
+    item4.filename = "bar.png"
     item4.save_id = 77
 
     item5 = BeePixmapItem(QtGui.QImage())
@@ -26,9 +26,9 @@ def test_sort_by_filename(view):
 
 def test_sort_by_filename_when_only_by_filename(view):
     item1 = BeePixmapItem(QtGui.QImage())
-    item1.filename = 'foo.png'
+    item1.filename = "foo.png"
     item2 = BeePixmapItem(QtGui.QImage())
-    item2.filename = 'bar.png'
+    item2.filename = "bar.png"
     assert sort_by_filename([item1, item2]) == [item2, item1]
 
 
@@ -41,6 +41,6 @@ def test_sort_by_filename_when_only_by_save_id(view):
 
 
 def test_sort_by_filename_deals_with_text_items(view):
-    item1 = BeeTextItem('Foo')
-    item2 = BeeTextItem('Bar')
+    item1 = BeeTextItem("Foo")
+    item2 = BeeTextItem("Bar")
     assert len(sort_by_filename([item1, item2])) == 2

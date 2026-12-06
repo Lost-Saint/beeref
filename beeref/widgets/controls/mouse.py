@@ -13,10 +13,10 @@
 # You should have received a copy of the GNU General Public License
 # along with BeeRef.  If not, see <https://www.gnu.org/licenses/>.
 
-from functools import partial
 import logging
+from functools import partial
 
-from PyQt6 import QtWidgets, QtCore
+from PyQt6 import QtCore, QtWidgets
 
 from beeref.config import KeyboardSettings, settings_events
 from beeref.config.controls import MouseConfig
@@ -25,18 +25,18 @@ from beeref.widgets.controls.common import (
     MouseControlsModelBase,
 )
 
-
 logger = logging.getLogger(__name__)
 
 
 class MouseControlsEditor(MouseControlsEditorBase):
 
     def __init__(self, parent, index):
-        self.init_dialog(parent, index, KeyboardSettings.MOUSE_ACTIONS,
-                         'Mouse Controls for:')
+        self.init_dialog(
+            parent, index, KeyboardSettings.MOUSE_ACTIONS, "Mouse Controls for:"
+        )
         self.old_button = self.action.get_button()
 
-        self.layout.addWidget(QtWidgets.QLabel('Mouse Button:'))
+        self.layout.addWidget(QtWidgets.QLabel("Mouse Button:"))
         self.button_input = QtWidgets.QComboBox(parent=parent)
         self.button_input.insertItems(0, self.action.BUTTON_MAP.keys())
         values = list(self.action.BUTTON_MAP.keys())
@@ -54,8 +54,8 @@ class MouseControlsEditor(MouseControlsEditorBase):
         otherwise.
         """
         self.ignore_on_changed = True
-        if self.get_button() == 'Not Configured':
-            for key, checkbox in self.checkboxes.items():
+        if self.get_button() == "Not Configured":
+            for checkbox in self.checkboxes.values():
                 checkbox.setChecked(False)
                 self.set_modifiers_enabled(False)
         else:
@@ -66,7 +66,7 @@ class MouseControlsEditor(MouseControlsEditorBase):
         self.ignore_on_changed = False
 
     def set_modifiers_enabled(self, enabled):
-        for key, checkbox in self.checkboxes.items():
+        for checkbox in self.checkboxes.values():
             checkbox.setEnabled(enabled)
 
     def get_button(self):
@@ -78,16 +78,21 @@ class MouseControlsEditor(MouseControlsEditorBase):
         self.button_input.setCurrentIndex(values.index(value))
 
     def get_modifiers(self, cleaned=True):
-        if cleaned and self.get_button() == 'Not Configured':
+        if cleaned and self.get_button() == "Not Configured":
             # In this case the list should already be empty but just
             # to make sure...
             return []
         return super().get_modifiers(cleaned=True)
 
     def get_temp_action(self):
-        return MouseConfig(button=self.get_button(),
-                           modifiers=self.get_modifiers(),
-                           group=None, text=None, invertible=None, id=None)
+        return MouseConfig(
+            button=self.get_button(),
+            modifiers=self.get_modifiers(),
+            group=None,
+            text=None,
+            invertible=None,
+            id=None,
+        )
 
     def reset_inputs(self):
         self.set_button(self.old_button)
@@ -100,7 +105,8 @@ class MouseDelegate(QtWidgets.QStyledItemDelegate):
         widget = QtWidgets.QWidget(parent)
         widget.editor = MouseControlsEditor(widget, index)
         widget.editor.saved.connect(
-            partial(self.setModelData, widget, index.model(), index))
+            partial(self.setModelData, widget, index.model(), index)
+        )
         return widget
 
     def setModelData(self, editor, model, index):
@@ -108,27 +114,29 @@ class MouseDelegate(QtWidgets.QStyledItemDelegate):
         if editor.result() == QtWidgets.QDialog.DialogCode.Accepted:
             model.setData(
                 index,
-                {'button': editor.get_button(),
-                 'modifiers': editor.get_modifiers()},
+                {"button": editor.get_button(), "modifiers": editor.get_modifiers()},
                 QtCore.Qt.ItemDataRole.EditRole,
-                remove_from_other=editor.remove_from_other)
+                remove_from_other=editor.remove_from_other,
+            )
 
 
 class MouseModel(MouseControlsModelBase):
     """An entry in the keyboard shortcuts table."""
 
-    COLUMNS = (MouseControlsModelBase.COL_ACTION,
-               MouseControlsModelBase.COL_CHANGED,
-               MouseControlsModelBase.COL_BUTTON,
-               MouseControlsModelBase.COL_MODIFIERS,
-               MouseControlsModelBase.COL_INVERTED)
+    COLUMNS = (
+        MouseControlsModelBase.COL_ACTION,
+        MouseControlsModelBase.COL_CHANGED,
+        MouseControlsModelBase.COL_BUTTON,
+        MouseControlsModelBase.COL_MODIFIERS,
+        MouseControlsModelBase.COL_INVERTED,
+    )
 
     def __init__(self):
         super().__init__(KeyboardSettings.MOUSE_ACTIONS)
 
     def set_data_on_action(self, action, value):
-        action.set_button(value['button'])
-        action.set_modifiers(value['modifiers'])
+        action.set_button(value["button"])
+        action.set_modifiers(value["modifiers"])
 
 
 class MouseProxy(QtCore.QSortFilterProxyModel):
@@ -136,15 +144,12 @@ class MouseProxy(QtCore.QSortFilterProxyModel):
     def __init__(self):
         super().__init__()
         self.setSourceModel(MouseModel())
-        self.setFilterCaseSensitivity(
-            QtCore.Qt.CaseSensitivity.CaseInsensitive)
+        self.setFilterCaseSensitivity(QtCore.Qt.CaseSensitivity.CaseInsensitive)
 
     def setData(self, index, value, role, remove_from_other=None):
         result = self.sourceModel().setData(
-            self.mapToSource(index),
-            value,
-            role,
-            remove_from_other=remove_from_other)
+            self.mapToSource(index), value, role, remove_from_other=remove_from_other
+        )
         return result
 
 
@@ -157,14 +162,14 @@ class MouseView(QtWidgets.QTableView):
         self.setShowGrid(False)
         self.setModel(MouseProxy())
         self.horizontalHeader().setSectionResizeMode(
-            0, QtWidgets.QHeaderView.ResizeMode.Stretch)
+            0, QtWidgets.QHeaderView.ResizeMode.Stretch
+        )
         self.horizontalHeader().setSectionResizeMode(
-            1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
-        self.setSelectionMode(
-            QtWidgets.QHeaderView.SelectionMode.SingleSelection)
+            1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents
+        )
+        self.setSelectionMode(QtWidgets.QHeaderView.SelectionMode.SingleSelection)
         self.setAlternatingRowColors(True)
-        settings_events.restore_defaults.connect(
-            self.on_restore_defaults)
+        settings_events.restore_defaults.connect(self.on_restore_defaults)
 
     def on_restore_defaults(self):
         self.viewport().update()

@@ -16,12 +16,11 @@
 
 import logging
 
-from PyQt6 import QtWidgets, QtCore
+from PyQt6 import QtCore, QtWidgets
 
 from beeref import constants
 from beeref.actions.actions import actions
 from beeref.config import KeyboardSettings, settings_events
-
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +33,7 @@ class KeyboardShortcutsEditor(QtWidgets.QKeySequenceEdit):
         try:
             self.old_value = self.action.get_shortcuts()[index.column() - 2]
         except IndexError:
-            self.old_value = ''
+            self.old_value = ""
         self.setClearButtonEnabled(True)
         self.setMaximumSequenceLength(1)
         self.editingFinished.connect(self.on_editing_finished)
@@ -59,14 +58,15 @@ class KeyboardShortcutsEditor(QtWidgets.QKeySequenceEdit):
             if action == self.action:
                 continue
             if shortcut in action.get_shortcuts():
-                txt = ': '.join(action.menu_path + [action.text])
-                txt = txt.replace('&', '').removesuffix('...')
-                msg = ('<p>This shortcut is already used for:</p>'
-                       f'<p>{txt}</p>'
-                       '<p>Do you want to remove the other shortcut'
-                       ' to save this one?</p>')
-                reply = QtWidgets.QMessageBox.question(
-                    self, 'Save Shortcut?', msg)
+                txt = ": ".join(action.menu_path + [action.text])
+                txt = txt.replace("&", "").removesuffix("...")
+                msg = (
+                    "<p>This shortcut is already used for:</p>"
+                    f"<p>{txt}</p>"
+                    "<p>Do you want to remove the other shortcut"
+                    " to save this one?</p>"
+                )
+                reply = QtWidgets.QMessageBox.question(self, "Save Shortcut?", msg)
                 if reply == QtWidgets.QMessageBox.StandardButton.Yes:
                     self.remove_from_other = action
                 else:
@@ -83,13 +83,14 @@ class KeyboardShortcutsDelegate(QtWidgets.QStyledItemDelegate):
             index,
             editor.keySequence(),
             QtCore.Qt.ItemDataRole.EditRole,
-            remove_from_other=editor.remove_from_other)
+            remove_from_other=editor.remove_from_other,
+        )
 
 
 class KeyboardShortcutsModel(QtCore.QAbstractTableModel):
     """An entry in the keyboard shortcuts table."""
 
-    HEADER = ('Action', constants.CHANGED_SYMBOL, 'Shortcut', 'Alternative')
+    HEADER = ("Action", constants.CHANGED_SYMBOL, "Shortcut", "Alternative")
 
     def __init__(self):
         super().__init__()
@@ -102,12 +103,14 @@ class KeyboardShortcutsModel(QtCore.QAbstractTableModel):
         return len(self.HEADER)
 
     def data(self, index, role):
-        if role in (QtCore.Qt.ItemDataRole.DisplayRole,
-                    QtCore.Qt.ItemDataRole.EditRole):
+        if role in (
+            QtCore.Qt.ItemDataRole.DisplayRole,
+            QtCore.Qt.ItemDataRole.EditRole,
+        ):
             action = actions[index.row()]
-            txt = ': '.join(action.menu_path + [action.text])
+            txt = ": ".join(action.menu_path + [action.text])
             if index.column() == 0:
-                return txt.replace('&', '').removesuffix('...')
+                return txt.replace("&", "").removesuffix("...")
             if index.column() == 1 and action.shortcuts_changed():
                 return constants.CHANGED_SYMBOL
             if index.column() > 1:
@@ -117,11 +120,11 @@ class KeyboardShortcutsModel(QtCore.QAbstractTableModel):
             action = actions[index.row()]
             changed = action.shortcuts_changed()
             if changed and index.column() == 1:
-                return 'Changed from default'
+                return "Changed from default"
             if changed and index.column() > 1:
                 default = action.get_default_shortcut(index.column() - 2)
-                default = default or 'Not set'
-                return f'Default: {default}'
+                default = default or "Not set"
+                return f"Default: {default}"
 
     def setData(self, index, value, role, remove_from_other=None):
         action = actions[index.row()]
@@ -133,8 +136,7 @@ class KeyboardShortcutsModel(QtCore.QAbstractTableModel):
             shortcuts = set(shortcuts)
         action.set_shortcuts(shortcuts)
         # Whole row might be affected, so excpliclity emit dataChanged
-        self.dataChanged.emit(self.index(index.row(), 1),
-                              self.index(index.row(), 3))
+        self.dataChanged.emit(self.index(index.row(), 1), self.index(index.row(), 3))
 
         if remove_from_other:
             # This shortcut has conflicts with another action and the
@@ -143,23 +145,25 @@ class KeyboardShortcutsModel(QtCore.QAbstractTableModel):
             shortcuts.remove(value.toString())
             remove_from_other.set_shortcuts(shortcuts)
             row = list(actions.keys()).index(remove_from_other.id)
-            self.dataChanged.emit(self.index(row, 1),
-                                  self.index(row, 3))
+            self.dataChanged.emit(self.index(row, 1), self.index(row, 3))
 
         return True
 
     def headerData(self, section, orientation, role):
-        if (role == QtCore.Qt.ItemDataRole.DisplayRole
-                and orientation == QtCore.Qt.Orientation.Horizontal):
+        if (
+            role == QtCore.Qt.ItemDataRole.DisplayRole
+            and orientation == QtCore.Qt.Orientation.Horizontal
+        ):
             return self.HEADER[section]
 
     def flags(self, index):
-        base = (QtCore.Qt.ItemFlag.ItemIsEnabled
-                | QtCore.Qt.ItemFlag.ItemNeverHasChildren)
+        base = (
+            QtCore.Qt.ItemFlag.ItemIsEnabled | QtCore.Qt.ItemFlag.ItemNeverHasChildren
+        )
         if index.column() <= 1:
             return base
         else:
-            return (base | QtCore.Qt.ItemFlag.ItemIsEditable)
+            return base | QtCore.Qt.ItemFlag.ItemIsEditable
 
 
 class KeyboardShortcutsProxy(QtCore.QSortFilterProxyModel):
@@ -167,15 +171,12 @@ class KeyboardShortcutsProxy(QtCore.QSortFilterProxyModel):
     def __init__(self):
         super().__init__()
         self.setSourceModel(KeyboardShortcutsModel())
-        self.setFilterCaseSensitivity(
-            QtCore.Qt.CaseSensitivity.CaseInsensitive)
+        self.setFilterCaseSensitivity(QtCore.Qt.CaseSensitivity.CaseInsensitive)
 
     def setData(self, index, value, role, remove_from_other=None):
         result = self.sourceModel().setData(
-            self.mapToSource(index),
-            value,
-            role,
-            remove_from_other=remove_from_other)
+            self.mapToSource(index), value, role, remove_from_other=remove_from_other
+        )
         return result
 
 
@@ -188,14 +189,14 @@ class KeyboardShortcutsView(QtWidgets.QTableView):
         self.setShowGrid(False)
         self.setModel(KeyboardShortcutsProxy())
         self.horizontalHeader().setSectionResizeMode(
-            0, QtWidgets.QHeaderView.ResizeMode.Stretch)
+            0, QtWidgets.QHeaderView.ResizeMode.Stretch
+        )
         self.horizontalHeader().setSectionResizeMode(
-            1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
-        self.setSelectionMode(
-            QtWidgets.QHeaderView.SelectionMode.SingleSelection)
+            1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents
+        )
+        self.setSelectionMode(QtWidgets.QHeaderView.SelectionMode.SingleSelection)
         self.setAlternatingRowColors(True)
-        settings_events.restore_defaults.connect(
-            self.on_restore_defaults)
+        settings_events.restore_defaults.connect(self.on_restore_defaults)
 
     def on_restore_defaults(self):
         self.viewport().update()

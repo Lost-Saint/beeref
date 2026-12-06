@@ -17,10 +17,10 @@
 text).
 """
 
-from collections import defaultdict
-from functools import cached_property
 import logging
 import os.path
+from collections import defaultdict
+from functools import cached_property
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
@@ -29,7 +29,6 @@ from beeref import commands
 from beeref.config import BeeSettings
 from beeref.constants import COLORS
 from beeref.selection import SelectableMixin
-
 
 logger = logging.getLogger(__name__)
 
@@ -55,9 +54,9 @@ def sort_by_filename(items):
     items_remaining = []
 
     for item in items:
-        if getattr(item, 'filename', None):
+        if getattr(item, "filename", None):
             items_by_filename.append(item)
-        elif getattr(item, 'save_id', None):
+        elif getattr(item, "save_id", None):
             items_by_save_id.append(item)
         else:
             items_remaining.append(item)
@@ -79,29 +78,30 @@ class BeeItemMixin(SelectableMixin):
         return self.isSelected()
 
     def has_selection_handles(self):
-        return (self.isSelected()
-                and self.scene()
-                and self.scene().has_single_selection())
+        return (
+            self.isSelected() and self.scene() and self.scene().has_single_selection()
+        )
 
     def selection_action_items(self):
-        """The items affected by selection actions like scaling and rotating.
-        """
+        """The items affected by selection actions like scaling and rotating."""
         return [self]
 
     def on_selected_change(self, value):
-        if (value and self.scene()
-                and not self.scene().has_selection()
-                and not self.scene().active_mode is None):
+        if (
+            value
+            and self.scene()
+            and not self.scene().has_selection()
+            and self.scene().active_mode is not None
+        ):
             self.bring_to_front()
 
     def update_from_data(self, **kwargs):
-        self.save_id = kwargs.get('save_id', self.save_id)
-        self.setPos(kwargs.get('x', self.pos().x()),
-                    kwargs.get('y', self.pos().y()))
-        self.setZValue(kwargs.get('z', self.zValue()))
-        self.setScale(kwargs.get('scale', self.scale()))
-        self.setRotation(kwargs.get('rotation', self.rotation()))
-        if kwargs.get('flip', 1) != self.flip():
+        self.save_id = kwargs.get("save_id", self.save_id)
+        self.setPos(kwargs.get("x", self.pos().x()), kwargs.get("y", self.pos().y()))
+        self.setZValue(kwargs.get("z", self.zValue()))
+        self.setScale(kwargs.get("scale", self.scale()))
+        self.setRotation(kwargs.get("rotation", self.rotation()))
+        if kwargs.get("flip", 1) != self.flip():
             self.do_flip()
 
 
@@ -109,7 +109,7 @@ class BeeItemMixin(SelectableMixin):
 class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
     """Class for images added by the user."""
 
-    TYPE = 'pixmap'
+    TYPE = "pixmap"
     CROP_HANDLE_SIZE = 15
 
     def __init__(self, image, filename=None, **kwargs):
@@ -117,7 +117,7 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
         self.save_id = None
         self.filename = filename
         self.reset_crop()
-        logger.debug(f'Initialized {self}')
+        logger.debug(f"Initialized {self}")
         self.is_image = True
         self.crop_mode = False
         self.init_selectable()
@@ -126,18 +126,18 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
 
     @classmethod
     def create_from_data(self, **kwargs):
-        item = kwargs.pop('item')
-        data = kwargs.pop('data', {})
-        item.filename = item.filename or data.get('filename')
-        if 'crop' in data:
-            item.crop = QtCore.QRectF(*data['crop'])
-        item.setOpacity(data.get('opacity', 1))
-        item.grayscale = data.get('grayscale', False)
+        item = kwargs.pop("item")
+        data = kwargs.pop("data", {})
+        item.filename = item.filename or data.get("filename")
+        if "crop" in data:
+            item.crop = QtCore.QRectF(*data["crop"])
+        item.setOpacity(data.get("opacity", 1))
+        item.grayscale = data.get("grayscale", False)
         return item
 
     def __str__(self):
         size = self.pixmap().size()
-        return (f'Image "{self.filename}" {size.width()} x {size.height()}')
+        return f'Image "{self.filename}" {size.width()} x {size.height()}'
 
     @property
     def crop(self):
@@ -145,7 +145,7 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
 
     @crop.setter
     def crop(self, value):
-        logger.debug(f'Setting crop for {self} to {value}')
+        logger.debug(f"Setting crop for {self} to {value}")
         self.prepareGeometryChange()
         self._crop = value
         self.update()
@@ -156,7 +156,7 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
 
     @grayscale.setter
     def grayscale(self, value):
-        logger.debug('Setting grayscale for {self} to {value}')
+        logger.debug(f"Setting grayscale for {self} to {value}")
         self._grayscale = value
         if value is True:
             # Using the grayscale image format to convert to grayscale
@@ -170,8 +170,9 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
             # as long as the canvas colour is itself grayscale,
             # though.
             img = QtGui.QImage(
-                self.pixmap().size(), QtGui.QImage.Format.Format_Grayscale8)
-            img.fill(QtGui.QColor(*COLORS['Scene:Canvas']))
+                self.pixmap().size(), QtGui.QImage.Format.Format_Grayscale8
+            )
+            img.fill(QtGui.QColor(*COLORS["Scene:Canvas"]))
             painter = QtGui.QPainter(img)
             painter.drawPixmap(0, 0, self.pixmap())
             painter.end()
@@ -216,13 +217,17 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
             return self.crop
 
     def get_extra_save_data(self):
-        return {'filename': self.filename,
-                'opacity': self.opacity(),
-                'grayscale': self.grayscale,
-                'crop': [self.crop.topLeft().x(),
-                         self.crop.topLeft().y(),
-                         self.crop.width(),
-                         self.crop.height()]}
+        return {
+            "filename": self.filename,
+            "opacity": self.opacity(),
+            "grayscale": self.grayscale,
+            "crop": [
+                self.crop.topLeft().x(),
+                self.crop.topLeft().y(),
+                self.crop.width(),
+                self.crop.height(),
+            ],
+        }
 
     def get_filename_for_export(self, imgformat, save_id_default=None):
         save_id = self.save_id or save_id_default
@@ -230,24 +235,23 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
 
         if self.filename:
             basename = os.path.splitext(os.path.basename(self.filename))[0]
-            return f'{save_id:04}-{basename}.{imgformat}'
+            return f"{save_id:04}-{basename}.{imgformat}"
         else:
-            return f'{save_id:04}.{imgformat}'
+            return f"{save_id:04}.{imgformat}"
 
     def get_imgformat(self, img):
         """Determines the format for storing this image."""
 
-        formt = self.settings.valueOrDefault('Items/image_storage_format')
+        formt = self.settings.valueOrDefault("Items/image_storage_format")
 
-        if formt == 'best':
+        if formt == "best":
             # Images with alpha channel and small images are stored as png
-            if (img.hasAlphaChannel()
-                    or (img.height() < 500 and img.width() < 500)):
-                formt = 'png'
+            if img.hasAlphaChannel() or (img.height() < 500 and img.width() < 500):
+                formt = "png"
             else:
-                formt = 'jpg'
+                formt = "jpg"
 
-        logger.debug(f'Found format {formt} for {self}')
+        logger.debug(f"Found format {formt} for {self}")
         return formt
 
     def pixmap_to_bytes(self, apply_grayscale=False, apply_crop=False):
@@ -294,12 +298,12 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
 
     @cached_property
     def color_gamut(self):
-        logger.debug(f'Calculating color gamut for {self}')
+        logger.debug(f"Calculating color gamut for {self}")
         gamut = defaultdict(int)
         img = self.pixmap().toImage()
         # Don't evaluate every pixel for larger images:
         step = max(1, int(max(img.width(), img.height()) / 1000))
-        logger.debug(f'Considering every {step}. row/column')
+        logger.debug(f"Considering every {step}. row/column")
 
         # Not actually faster than solution below :(
         # ptr = img.bits()
@@ -318,13 +322,12 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
             for j in range(0, img.height(), step):
                 rgb = img.pixelColor(i, j)
                 rgbtuple = (rgb.red(), rgb.blue(), rgb.green())
-                if (5 < rgb.alpha()
-                        and min(rgbtuple) < 250 and max(rgbtuple) > 5):
+                if 5 < rgb.alpha() and min(rgbtuple) < 250 and max(rgbtuple) > 5:
                     # Only consider pixels that aren't close to
                     # transparent, white or black
                     gamut[rgb.hue(), rgb.saturation()] += 1
 
-        logger.debug(f'Got {len(gamut)} color gamut values')
+        logger.debug(f"Got {len(gamut)} color gamut values")
         return gamut
 
     def copy_to_clipboard(self, clipboard):
@@ -332,7 +335,8 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
 
     def reset_crop(self):
         self.crop = QtCore.QRectF(
-            0, 0, self.pixmap().size().width(), self.pixmap().size().height())
+            0, 0, self.pixmap().size().width(), self.pixmap().size().height()
+        )
 
     @property
     def crop_handle_size(self):
@@ -341,10 +345,8 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
     def crop_handle_topleft(self):
         topleft = self.crop_temp.topLeft()
         return QtCore.QRectF(
-            topleft.x(),
-            topleft.y(),
-            self.crop_handle_size,
-            self.crop_handle_size)
+            topleft.x(), topleft.y(), self.crop_handle_size, self.crop_handle_size
+        )
 
     def crop_handle_bottomleft(self):
         bottomleft = self.crop_temp.bottomLeft()
@@ -352,7 +354,8 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
             bottomleft.x(),
             bottomleft.y() - self.crop_handle_size,
             self.crop_handle_size,
-            self.crop_handle_size)
+            self.crop_handle_size,
+        )
 
     def crop_handle_bottomright(self):
         bottomright = self.crop_temp.bottomRight()
@@ -360,7 +363,8 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
             bottomright.x() - self.crop_handle_size,
             bottomright.y() - self.crop_handle_size,
             self.crop_handle_size,
-            self.crop_handle_size)
+            self.crop_handle_size,
+        )
 
     def crop_handle_topright(self):
         topright = self.crop_temp.topRight()
@@ -368,13 +372,16 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
             topright.x() - self.crop_handle_size,
             topright.y(),
             self.crop_handle_size,
-            self.crop_handle_size)
+            self.crop_handle_size,
+        )
 
     def crop_handles(self):
-        return (self.crop_handle_topleft,
-                self.crop_handle_bottomleft,
-                self.crop_handle_bottomright,
-                self.crop_handle_topright)
+        return (
+            self.crop_handle_topleft,
+            self.crop_handle_bottomleft,
+            self.crop_handle_bottomright,
+            self.crop_handle_topright,
+        )
 
     def crop_edge_top(self):
         topleft = self.crop_temp.topLeft()
@@ -382,7 +389,8 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
             topleft.x() + self.crop_handle_size,
             topleft.y(),
             self.crop_temp.width() - 2 * self.crop_handle_size,
-            self.crop_handle_size)
+            self.crop_handle_size,
+        )
 
     def crop_edge_left(self):
         topleft = self.crop_temp.topLeft()
@@ -390,7 +398,8 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
             topleft.x(),
             topleft.y() + self.crop_handle_size,
             self.crop_handle_size,
-            self.crop_temp.height() - 2 * self.crop_handle_size)
+            self.crop_temp.height() - 2 * self.crop_handle_size,
+        )
 
     def crop_edge_bottom(self):
         bottomleft = self.crop_temp.bottomLeft()
@@ -398,7 +407,8 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
             bottomleft.x() + self.crop_handle_size,
             bottomleft.y() - self.crop_handle_size,
             self.crop_temp.width() - 2 * self.crop_handle_size,
-            self.crop_handle_size)
+            self.crop_handle_size,
+        )
 
     def crop_edge_right(self):
         topright = self.crop_temp.topRight()
@@ -406,28 +416,31 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
             topright.x() - self.crop_handle_size,
             topright.y() + self.crop_handle_size,
             self.crop_handle_size,
-            self.crop_temp.height() - 2 * self.crop_handle_size)
+            self.crop_temp.height() - 2 * self.crop_handle_size,
+        )
 
     def crop_edges(self):
-        return (self.crop_edge_top,
-                self.crop_edge_left,
-                self.crop_edge_bottom,
-                self.crop_edge_right)
+        return (
+            self.crop_edge_top,
+            self.crop_edge_left,
+            self.crop_edge_bottom,
+            self.crop_edge_right,
+        )
 
     def get_crop_handle_cursor(self, handle):
         """Gets the crop cursor for the given handle."""
 
         is_topleft_or_bottomright = handle in (
-            self.crop_handle_topleft, self.crop_handle_bottomright)
+            self.crop_handle_topleft,
+            self.crop_handle_bottomright,
+        )
         return self.get_diag_cursor(is_topleft_or_bottomright)
 
     def get_crop_edge_cursor(self, edge):
         """Gets the crop edge cursor for the given edge."""
 
-        top_or_bottom = edge in (
-            self.crop_edge_top, self.crop_edge_bottom)
-        sideways = (45 < self.rotation() < 135
-                    or 225 < self.rotation() < 315)
+        top_or_bottom = edge in (self.crop_edge_top, self.crop_edge_bottom)
+        sideways = 45 < self.rotation() < 135 or 225 < self.rotation() < 315
 
         if top_or_bottom is sideways:
             return Qt.CursorShape.SizeHorCursor
@@ -476,7 +489,7 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
             self.paint_selectable(painter, option, widget)
 
     def enter_crop_mode(self):
-        logger.debug(f'Entering crop mode on {self}')
+        logger.debug(f"Entering crop mode on {self}")
         self.prepareGeometryChange()
         self.crop_mode = True
         self.crop_temp = QtCore.QRectF(self.crop)
@@ -487,10 +500,9 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
         self.scene().crop_item = self
 
     def exit_crop_mode(self, confirm):
-        logger.debug(f'Exiting crop mode with {confirm} on {self}')
+        logger.debug(f"Exiting crop mode with {confirm} on {self}")
         if confirm and self.crop != self.crop_temp:
-            self.scene().undo_stack.push(
-                commands.CropItem(self, self.crop_temp))
+            self.scene().undo_stack.push(commands.CropItem(self, self.crop_temp))
         self.prepareGeometryChange()
         self.crop_mode = False
         self.crop_temp = None
@@ -540,8 +552,7 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
                 self.crop_mode_move = edge
                 return
         # Click not in handle, end cropping mode:
-        self.exit_crop_mode(
-            confirm=self.crop_temp.contains(event.pos()))
+        self.exit_crop_mode(confirm=self.crop_temp.contains(event.pos()))
 
     def ensure_point_within_crop_bounds(self, point, handle):
         """Returns the point, or the nearest point within the pixmap."""
@@ -552,31 +563,38 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
         if handle == self.crop_handle_bottomleft:
             topleft = QtCore.QPointF(0, self.crop_temp.top())
             bottomright = QtCore.QPointF(
-                self.crop_temp.right(), self.pixmap().size().height())
+                self.crop_temp.right(), self.pixmap().size().height()
+            )
         if handle == self.crop_handle_bottomright:
             topleft = self.crop_temp.topLeft()
             bottomright = QtCore.QPointF(
-                self.pixmap().size().width(), self.pixmap().size().height())
+                self.pixmap().size().width(), self.pixmap().size().height()
+            )
         if handle == self.crop_handle_topright:
             topleft = QtCore.QPointF(self.crop_temp.left(), 0)
             bottomright = QtCore.QPointF(
-                self.pixmap().size().width(), self.crop_temp.bottom())
+                self.pixmap().size().width(), self.crop_temp.bottom()
+            )
         if handle == self.crop_edge_top:
             topleft = QtCore.QPointF(0, 0)
             bottomright = QtCore.QPointF(
-                self.pixmap().size().width(), self.crop_temp.bottom())
+                self.pixmap().size().width(), self.crop_temp.bottom()
+            )
         if handle == self.crop_edge_bottom:
             topleft = QtCore.QPointF(0, self.crop_temp.top())
             bottomright = QtCore.QPointF(
-                self.pixmap().size().width(), self.pixmap().size().height())
+                self.pixmap().size().width(), self.pixmap().size().height()
+            )
         if handle == self.crop_edge_left:
             topleft = QtCore.QPointF(0, 0)
             bottomright = QtCore.QPointF(
-                self.crop_temp.right(), self.pixmap().size().height())
+                self.crop_temp.right(), self.pixmap().size().height()
+            )
         if handle == self.crop_edge_right:
             topleft = QtCore.QPointF(self.crop_temp.left(), 0)
             bottomright = QtCore.QPointF(
-                self.pixmap().size().width(), self.pixmap().size().height())
+                self.pixmap().size().width(), self.pixmap().size().height()
+            )
 
         point.setX(min(bottomright.x(), max(topleft.x(), point.x())))
         point.setY(min(bottomright.y(), max(topleft.y(), point.y())))
@@ -588,35 +606,43 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
             diff = event.pos() - self.crop_mode_event_start
             if self.crop_mode_move == self.crop_handle_topleft:
                 new = self.ensure_point_within_crop_bounds(
-                    self.crop_temp.topLeft() + diff, self.crop_mode_move)
+                    self.crop_temp.topLeft() + diff, self.crop_mode_move
+                )
                 self.crop_temp.setTopLeft(new)
             if self.crop_mode_move == self.crop_handle_bottomleft:
                 new = self.ensure_point_within_crop_bounds(
-                    self.crop_temp.bottomLeft() + diff, self.crop_mode_move)
+                    self.crop_temp.bottomLeft() + diff, self.crop_mode_move
+                )
                 self.crop_temp.setBottomLeft(new)
             if self.crop_mode_move == self.crop_handle_bottomright:
                 new = self.ensure_point_within_crop_bounds(
-                    self.crop_temp.bottomRight() + diff, self.crop_mode_move)
+                    self.crop_temp.bottomRight() + diff, self.crop_mode_move
+                )
                 self.crop_temp.setBottomRight(new)
             if self.crop_mode_move == self.crop_handle_topright:
                 new = self.ensure_point_within_crop_bounds(
-                    self.crop_temp.topRight() + diff, self.crop_mode_move)
+                    self.crop_temp.topRight() + diff, self.crop_mode_move
+                )
                 self.crop_temp.setTopRight(new)
             if self.crop_mode_move == self.crop_edge_top:
                 new = self.ensure_point_within_crop_bounds(
-                    self.crop_temp.topLeft() + diff, self.crop_mode_move)
+                    self.crop_temp.topLeft() + diff, self.crop_mode_move
+                )
                 self.crop_temp.setTop(new.y())
             if self.crop_mode_move == self.crop_edge_left:
                 new = self.ensure_point_within_crop_bounds(
-                    self.crop_temp.topLeft() + diff, self.crop_mode_move)
+                    self.crop_temp.topLeft() + diff, self.crop_mode_move
+                )
                 self.crop_temp.setLeft(new.x())
             if self.crop_mode_move == self.crop_edge_bottom:
                 new = self.ensure_point_within_crop_bounds(
-                    self.crop_temp.bottomLeft() + diff, self.crop_mode_move)
+                    self.crop_temp.bottomLeft() + diff, self.crop_mode_move
+                )
                 self.crop_temp.setBottom(new.y())
             if self.crop_mode_move == self.crop_edge_right:
                 new = self.ensure_point_within_crop_bounds(
-                    self.crop_temp.topRight() + diff, self.crop_mode_move)
+                    self.crop_temp.topRight() + diff, self.crop_mode_move
+                )
                 self.crop_temp.setRight(new.x())
             self.update()
             self.crop_mode_event_start = event.pos()
@@ -637,30 +663,30 @@ class BeePixmapItem(BeeItemMixin, QtWidgets.QGraphicsPixmapItem):
 class BeeTextItem(BeeItemMixin, QtWidgets.QGraphicsTextItem):
     """Class for text added by the user."""
 
-    TYPE = 'text'
+    TYPE = "text"
 
     def __init__(self, text=None, **kwargs):
         super().__init__(text or "Text")
         self.save_id = None
-        logger.debug(f'Initialized {self}')
+        logger.debug(f"Initialized {self}")
         self.is_image = False
         self.init_selectable()
         self.is_editable = True
         self.edit_mode = False
-        self.setDefaultTextColor(QtGui.QColor(*COLORS['Scene:Text']))
+        self.setDefaultTextColor(QtGui.QColor(*COLORS["Scene:Text"]))
 
     @classmethod
     def create_from_data(cls, **kwargs):
-        data = kwargs.get('data', {})
+        data = kwargs.get("data", {})
         item = cls(**data)
         return item
 
     def __str__(self):
         txt = self.toPlainText()[:40]
-        return (f'Text "{txt}"')
+        return f'Text "{txt}"'
 
     def get_extra_save_data(self):
-        return {'text': self.toPlainText()}
+        return {"text": self.toPlainText()}
 
     def contains(self, point):
         return self.boundingRect().contains(point)
@@ -687,15 +713,14 @@ class BeeTextItem(BeeItemMixin, QtWidgets.QGraphicsTextItem):
         return item
 
     def enter_edit_mode(self):
-        logger.debug(f'Entering edit mode on {self}')
+        logger.debug(f"Entering edit mode on {self}")
         self.edit_mode = True
         self.old_text = self.toPlainText()
-        self.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextEditorInteraction)
+        self.setTextInteractionFlags(Qt.TextInteractionFlag.TextEditorInteraction)
         self.scene().edit_item = self
 
     def exit_edit_mode(self, commit=True):
-        logger.debug(f'Exiting edit mode on {self}')
+        logger.debug(f"Exiting edit mode on {self}")
         self.edit_mode = False
         # reset selection:
         self.setTextCursor(QtGui.QTextCursor(self.document()))
@@ -703,11 +728,11 @@ class BeeTextItem(BeeItemMixin, QtWidgets.QGraphicsTextItem):
         self.scene().edit_item = None
         if commit:
             self.scene().undo_stack.push(
-                commands.ChangeText(self, self.toPlainText(), self.old_text))
+                commands.ChangeText(self, self.toPlainText(), self.old_text)
+            )
             if not self.toPlainText().strip():
-                logger.debug('Removing empty text item')
-                self.scene().undo_stack.push(
-                    commands.DeleteItems(self.scene(), [self]))
+                logger.debug("Removing empty text item")
+                self.scene().undo_stack.push(commands.DeleteItems(self.scene(), [self]))
         else:
             self.setPlainText(self.old_text)
 
@@ -715,13 +740,17 @@ class BeeTextItem(BeeItemMixin, QtWidgets.QGraphicsTextItem):
         return super().has_selection_handles() and not self.edit_mode
 
     def keyPressEvent(self, event):
-        if (event.key() in (Qt.Key.Key_Enter, Qt.Key.Key_Return)
-                and event.modifiers() == Qt.KeyboardModifier.NoModifier):
+        if (
+            event.key() in (Qt.Key.Key_Enter, Qt.Key.Key_Return)
+            and event.modifiers() == Qt.KeyboardModifier.NoModifier
+        ):
             self.exit_edit_mode()
             event.accept()
             return
-        if (event.key() == Qt.Key.Key_Escape
-                and event.modifiers() == Qt.KeyboardModifier.NoModifier):
+        if (
+            event.key() == Qt.Key.Key_Escape
+            and event.modifiers() == Qt.KeyboardModifier.NoModifier
+        ):
             self.exit_edit_mode(commit=False)
             event.accept()
             return
@@ -742,26 +771,26 @@ class BeeErrorItem(BeeItemMixin, QtWidgets.QGraphicsTextItem):
     is saved.
     """
 
-    TYPE = 'error'
+    TYPE = "error"
 
     def __init__(self, text=None, **kwargs):
         super().__init__(text or "Text")
         self.original_save_id = None
-        logger.debug(f'Initialized {self}')
+        logger.debug(f"Initialized {self}")
         self.is_image = False
         self.init_selectable()
         self.is_editable = False
-        self.setDefaultTextColor(QtGui.QColor(*COLORS['Scene:Text']))
+        self.setDefaultTextColor(QtGui.QColor(*COLORS["Scene:Text"]))
 
     @classmethod
     def create_from_data(cls, **kwargs):
-        data = kwargs.get('data', {})
+        data = kwargs.get("data", {})
         item = cls(**data)
         return item
 
     def __str__(self):
         txt = self.toPlainText()[:40]
-        return (f'Error "{txt}"')
+        return f'Error "{txt}"'
 
     def contains(self, point):
         return self.boundingRect().contains(point)
@@ -777,12 +806,11 @@ class BeeErrorItem(BeeItemMixin, QtWidgets.QGraphicsTextItem):
         self.paint_selectable(painter, option, widget)
 
     def update_from_data(self, **kwargs):
-        self.original_save_id = kwargs.get('save_id', self.original_save_id)
-        self.setPos(kwargs.get('x', self.pos().x()),
-                    kwargs.get('y', self.pos().y()))
-        self.setZValue(kwargs.get('z', self.zValue()))
-        self.setScale(kwargs.get('scale', self.scale()))
-        self.setRotation(kwargs.get('rotation', self.rotation()))
+        self.original_save_id = kwargs.get("save_id", self.original_save_id)
+        self.setPos(kwargs.get("x", self.pos().x()), kwargs.get("y", self.pos().y()))
+        self.setZValue(kwargs.get("z", self.zValue()))
+        self.setScale(kwargs.get("scale", self.scale()))
+        self.setRotation(kwargs.get("rotation", self.rotation()))
 
     def create_copy(self):
         item = BeeErrorItem(self.toPlainText())
@@ -800,7 +828,6 @@ class BeeErrorItem(BeeItemMixin, QtWidgets.QGraphicsTextItem):
     def do_flip(self, *args, **kwargs):
         """Flips the item."""
         # Never flip error messages
-        pass
 
     def copy_to_clipboard(self, clipboard):
         clipboard.setText(self.toPlainText())

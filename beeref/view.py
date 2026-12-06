@@ -13,35 +13,29 @@
 # You should have received a copy of the GNU General Public License
 # along with BeeRef.  If not, see <https://www.gnu.org/licenses/>.
 
-from functools import partial
 import logging
 import os
 import os.path
+from functools import partial
 
 from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 
+from beeref import commands, constants, fileio, widgets
 from beeref.actions import ActionsMixin, actions
-from beeref import commands
-from beeref.config import CommandlineArgs, BeeSettings, KeyboardSettings
-from beeref import constants
-from beeref import fileio
+from beeref.config import BeeSettings, CommandlineArgs, KeyboardSettings
 from beeref.fileio.errors import IMG_LOADING_ERROR_MSG
-from beeref.fileio.export import exporter_registry, ImagesToDirectoryExporter
-from beeref import widgets
+from beeref.fileio.export import ImagesToDirectoryExporter, exporter_registry
 from beeref.items import BeePixmapItem, BeeTextItem
 from beeref.main_controls import MainControlsMixin
 from beeref.scene import BeeGraphicsScene
 from beeref.utils import get_file_extension_from_format, qcolor_to_hex
 
-
 commandline_args = CommandlineArgs()
 logger = logging.getLogger(__name__)
 
 
-class BeeGraphicsView(MainControlsMixin,
-                      QtWidgets.QGraphicsView,
-                      ActionsMixin):
+class BeeGraphicsView(MainControlsMixin, QtWidgets.QGraphicsView, ActionsMixin):
 
     PAN_MODE = 1
     ZOOM_MODE = 2
@@ -56,7 +50,8 @@ class BeeGraphicsView(MainControlsMixin,
         self.welcome_overlay = widgets.welcome_overlay.WelcomeOverlay(self)
 
         self.setBackgroundBrush(
-            QtGui.QBrush(QtGui.QColor(*constants.COLORS['Scene:Canvas'])))
+            QtGui.QBrush(QtGui.QColor(*constants.COLORS["Scene:Canvas"]))
+        )
         self.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
         self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
 
@@ -85,7 +80,7 @@ class BeeGraphicsView(MainControlsMixin,
         # Load files given via command line
         if commandline_args.filenames:
             fn = commandline_args.filenames[0]
-            if os.path.splitext(fn)[1] == '.bee':
+            if os.path.splitext(fn)[1] == ".bee":
                 self.open_from_file(fn)
             else:
                 self.do_insert_images(commandline_args.filenames)
@@ -110,10 +105,10 @@ class BeeGraphicsView(MainControlsMixin,
         self.active_mode = None
 
     def cancel_sample_color_mode(self):
-        logger.debug('Cancel sample color mode')
+        logger.debug("Cancel sample color mode")
         self.active_mode = None
         self.viewport().unsetCursor()
-        if hasattr(self, 'sample_color_widget'):
+        if hasattr(self, "sample_color_widget"):
             self.sample_color_widget.hide()
             del self.sample_color_widget
         if self.scene.has_multi_selection():
@@ -124,31 +119,31 @@ class BeeGraphicsView(MainControlsMixin,
         if clean and not self.filename:
             title = constants.APPNAME
         else:
-            name = os.path.basename(self.filename or '[Untitled]')
-            clean = '' if clean else '*'
-            title = f'{name}{clean} - {constants.APPNAME}'
+            name = os.path.basename(self.filename or "[Untitled]")
+            clean = "" if clean else "*"
+            title = f"{name}{clean} - {constants.APPNAME}"
         self.parent.setWindowTitle(title)
 
     def on_scene_changed(self, region):
         if not self.scene.items():
-            logger.debug('No items in scene')
+            logger.debug("No items in scene")
             self.setTransform(QtGui.QTransform())
             self.welcome_overlay.setFocus()
             self.clearFocus()
             self.welcome_overlay.show()
-            self.actiongroup_set_enabled('active_when_items_in_scene', False)
+            self.actiongroup_set_enabled("active_when_items_in_scene", False)
         else:
             self.setFocus()
             self.welcome_overlay.clearFocus()
             self.welcome_overlay.hide()
-            self.actiongroup_set_enabled('active_when_items_in_scene', True)
+            self.actiongroup_set_enabled("active_when_items_in_scene", True)
         self.recalc_scene_rect()
 
     def on_can_redo_changed(self, can_redo):
-        self.actiongroup_set_enabled('active_when_can_redo', can_redo)
+        self.actiongroup_set_enabled("active_when_can_redo", can_redo)
 
     def on_can_undo_changed(self, can_undo):
-        self.actiongroup_set_enabled('active_when_can_undo', can_undo)
+        self.actiongroup_set_enabled("active_when_can_undo", can_undo)
 
     def on_undo_clean_changed(self, clean):
         self.update_window_title()
@@ -160,16 +155,17 @@ class BeeGraphicsView(MainControlsMixin,
         formats = []
 
         for f in cls.supportedImageFormats():
-            string = f'*.{f.data().decode()}'
+            string = f"*.{f.data().decode()}"
             formats.extend((string, string.upper()))
-        return ' '.join(formats)
+        return " ".join(formats)
 
     def get_view_center(self):
-        return QtCore.QPoint(round(self.size().width() / 2),
-                             round(self.size().height() / 2))
+        return QtCore.QPoint(
+            round(self.size().width() / 2), round(self.size().height() / 2)
+        )
 
     def clear_scene(self):
-        logging.debug('Clearing scene...')
+        logger.debug("Clearing scene...")
         self.cancel_active_modes()
         self.scene.clear()
         self.undo_stack.clear()
@@ -177,51 +173,54 @@ class BeeGraphicsView(MainControlsMixin,
         self.setTransform(QtGui.QTransform())
 
     def reset_previous_transform(self, toggle_item=None):
-        if (self.previous_transform
-                and self.previous_transform['toggle_item'] != toggle_item):
+        if (
+            self.previous_transform
+            and self.previous_transform["toggle_item"] != toggle_item
+        ):
             self.previous_transform = None
 
     def fit_rect(self, rect, toggle_item=None):
         if toggle_item and self.previous_transform:
-            logger.debug('Fit view: Reset to previous')
-            self.setTransform(self.previous_transform['transform'])
-            self.centerOn(self.previous_transform['center'])
+            logger.debug("Fit view: Reset to previous")
+            self.setTransform(self.previous_transform["transform"])
+            self.centerOn(self.previous_transform["center"])
             self.previous_transform = None
             return
         if toggle_item:
             self.previous_transform = {
-                'toggle_item': toggle_item,
-                'transform': QtGui.QTransform(self.transform()),
-                'center': self.mapToScene(self.get_view_center()),
+                "toggle_item": toggle_item,
+                "transform": QtGui.QTransform(self.transform()),
+                "center": self.mapToScene(self.get_view_center()),
             }
         else:
             self.previous_transform = None
 
-        logger.debug(f'Fit view: {rect}')
+        logger.debug(f"Fit view: {rect}")
         self.fitInView(rect, Qt.AspectRatioMode.KeepAspectRatio)
         self.recalc_scene_rect()
         # It seems to be more reliable when we fit a second time
         # Sometimes a changing scene rect can mess up the fitting
         self.fitInView(rect, Qt.AspectRatioMode.KeepAspectRatio)
-        logger.trace('Fit view done')
+        logger.trace("Fit view done")
 
     def get_confirmation_unsaved_changes(self, msg):
-        confirm = self.settings.valueOrDefault('Save/confirm_close_unsaved')
+        confirm = self.settings.valueOrDefault("Save/confirm_close_unsaved")
         if confirm and not self.undo_stack.isClean():
             answer = QtWidgets.QMessageBox.question(
                 self,
-                'Discard unsaved changes?',
+                "Discard unsaved changes?",
                 msg,
-                QtWidgets.QMessageBox.StandardButton.Yes |
-                QtWidgets.QMessageBox.StandardButton.Cancel)
+                QtWidgets.QMessageBox.StandardButton.Yes
+                | QtWidgets.QMessageBox.StandardButton.Cancel,
+            )
             return answer == QtWidgets.QMessageBox.StandardButton.Yes
 
         return True
 
     def on_action_new_scene(self):
         confirm = self.get_confirmation_unsaved_changes(
-            'There are unsaved changes. '
-            'Are you sure you want to open a new scene?')
+            "There are unsaved changes. " "Are you sure you want to open a new scene?"
+        )
         if confirm:
             self.clear_scene()
 
@@ -238,23 +237,18 @@ class BeeGraphicsView(MainControlsMixin,
             self.parent.showNormal()
 
     def on_action_always_on_top(self, checked):
-        self.parent.setWindowFlag(
-            Qt.WindowType.WindowStaysOnTopHint, on=checked)
+        self.parent.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, on=checked)
         self.parent.destroy()
         self.parent.create()
         self.parent.show()
 
     def on_action_show_scrollbars(self, checked):
         if checked:
-            self.setHorizontalScrollBarPolicy(
-                Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-            self.setVerticalScrollBarPolicy(
-                Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+            self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+            self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         else:
-            self.setHorizontalScrollBarPolicy(
-                Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-            self.setVerticalScrollBarPolicy(
-                Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
     def on_action_show_menubar(self, checked):
         if checked:
@@ -263,8 +257,7 @@ class BeeGraphicsView(MainControlsMixin,
             self.parent.setMenuBar(None)
 
     def on_action_show_titlebar(self, checked):
-        self.parent.setWindowFlag(
-            Qt.WindowType.FramelessWindowHint, on=not checked)
+        self.parent.setWindowFlag(Qt.WindowType.FramelessWindowHint, on=not checked)
         self.parent.destroy()
         self.parent.create()
         self.parent.show()
@@ -276,12 +269,12 @@ class BeeGraphicsView(MainControlsMixin,
             self.welcome_overlay.on_action_movewin_mode()
 
     def on_action_undo(self):
-        logger.debug('Undo: %s' % self.undo_stack.undoText())
+        logger.debug(f"Undo: {self.undo_stack.undoText()}")
         self.cancel_active_modes()
         self.undo_stack.undo()
 
     def on_action_redo(self):
-        logger.debug('Redo: %s' % self.undo_stack.redoText())
+        logger.debug(f"Redo: {self.undo_stack.redoText()}")
         self.cancel_active_modes()
         self.undo_stack.redo()
 
@@ -292,18 +285,18 @@ class BeeGraphicsView(MainControlsMixin,
         self.scene.deselect_all_items()
 
     def on_action_delete_items(self):
-        logger.debug('Deleting items...')
+        logger.debug("Deleting items...")
         self.cancel_active_modes()
         self.undo_stack.push(
-            commands.DeleteItems(
-                self.scene, self.scene.selectedItems(user_only=True)))
+            commands.DeleteItems(self.scene, self.scene.selectedItems(user_only=True))
+        )
 
     def on_action_cut(self):
-        logger.debug('Cutting items...')
+        logger.debug("Cutting items...")
         self.on_action_copy()
         self.undo_stack.push(
-            commands.DeleteItems(
-                self.scene, self.scene.selectedItems(user_only=True)))
+            commands.DeleteItems(self.scene, self.scene.selectedItems(user_only=True))
+        )
 
     def on_action_raise_to_top(self):
         self.scene.raise_to_top()
@@ -333,18 +326,17 @@ class BeeGraphicsView(MainControlsMixin,
         self.scene.arrange_square()
 
     def on_action_change_opacity(self):
-        images = list(filter(
-            lambda item: item.is_image,
-            self.scene.selectedItems(user_only=True)))
+        images = list(
+            filter(lambda item: item.is_image, self.scene.selectedItems(user_only=True))
+        )
         widgets.ChangeOpacityDialog(self, images, self.undo_stack)
 
     def on_action_grayscale(self, checked):
-        images = list(filter(
-            lambda item: item.is_image,
-            self.scene.selectedItems(user_only=True)))
+        images = list(
+            filter(lambda item: item.is_image, self.scene.selectedItems(user_only=True))
+        )
         if images:
-            self.undo_stack.push(
-                commands.ToggleGrayscale(images, checked))
+            self.undo_stack.push(commands.ToggleGrayscale(images, checked))
 
     def on_action_crop(self):
         self.scene.crop_items()
@@ -357,35 +349,40 @@ class BeeGraphicsView(MainControlsMixin,
 
     def on_action_reset_scale(self):
         self.cancel_active_modes()
-        self.undo_stack.push(commands.ResetScale(
-            self.scene.selectedItems(user_only=True)))
+        self.undo_stack.push(
+            commands.ResetScale(self.scene.selectedItems(user_only=True))
+        )
 
     def on_action_reset_rotation(self):
         self.cancel_active_modes()
-        self.undo_stack.push(commands.ResetRotation(
-            self.scene.selectedItems(user_only=True)))
+        self.undo_stack.push(
+            commands.ResetRotation(self.scene.selectedItems(user_only=True))
+        )
 
     def on_action_reset_flip(self):
         self.cancel_active_modes()
-        self.undo_stack.push(commands.ResetFlip(
-            self.scene.selectedItems(user_only=True)))
+        self.undo_stack.push(
+            commands.ResetFlip(self.scene.selectedItems(user_only=True))
+        )
 
     def on_action_reset_crop(self):
         self.cancel_active_modes()
-        self.undo_stack.push(commands.ResetCrop(
-            self.scene.selectedItems(user_only=True)))
+        self.undo_stack.push(
+            commands.ResetCrop(self.scene.selectedItems(user_only=True))
+        )
 
     def on_action_reset_transforms(self):
         self.cancel_active_modes()
-        self.undo_stack.push(commands.ResetTransforms(
-            self.scene.selectedItems(user_only=True)))
+        self.undo_stack.push(
+            commands.ResetTransforms(self.scene.selectedItems(user_only=True))
+        )
 
     def on_action_show_color_gamut(self):
         widgets.color_gamut.GamutDialog(self, self.scene.selectedItems()[0])
 
     def on_action_sample_color(self):
         self.cancel_active_modes()
-        logger.debug('Entering sample color mode')
+        logger.debug("Entering sample color mode")
         self.viewport().setCursor(Qt.CursorShape.CrossCursor)
         self.active_mode = self.SAMPLE_COLOR_MODE
 
@@ -396,21 +393,23 @@ class BeeGraphicsView(MainControlsMixin,
 
         pos = self.mapFromGlobal(self.cursor().pos())
         self.sample_color_widget = widgets.SampleColorWidget(
-            self,
-            pos,
-            self.scene.sample_color_at(self.mapToScene(pos)))
+            self, pos, self.scene.sample_color_at(self.mapToScene(pos))
+        )
 
     def on_items_loaded(self, value):
-        logger.debug('On items loaded: add queued items')
+        logger.debug("On items loaded: add queued items")
         self.scene.add_queued_items()
 
     def on_loading_finished(self, filename, errors):
         if errors:
             QtWidgets.QMessageBox.warning(
                 self,
-                'Problem loading file',
-                ('<p>Problem loading file %s</p>'
-                 '<p>Not accessible or not a proper bee file</p>') % filename)
+                "Problem loading file",
+                (
+                    f"<p>Problem loading file {filename}</p>"
+                    "<p>Not accessible or not a proper bee file</p>"
+                ),
+            )
         else:
             self.filename = filename
             self.scene.add_queued_items()
@@ -418,36 +417,33 @@ class BeeGraphicsView(MainControlsMixin,
 
     def on_action_open_recent_file(self, filename):
         confirm = self.get_confirmation_unsaved_changes(
-            'There are unsaved changes. '
-            'Are you sure you want to open a new scene?')
+            "There are unsaved changes. " "Are you sure you want to open a new scene?"
+        )
         if confirm:
             self.open_from_file(filename)
 
     def open_from_file(self, filename):
-        logger.info(f'Opening file {filename}')
+        logger.info(f"Opening file {filename}")
         self.clear_scene()
-        self.worker = fileio.ThreadedIO(
-            fileio.load_bee, filename, self.scene)
+        self.worker = fileio.ThreadedIO(fileio.load_bee, filename, self.scene)
         self.worker.progress.connect(self.on_items_loaded)
         self.worker.finished.connect(self.on_loading_finished)
         self.progress = widgets.BeeProgressDialog(
-            f'Loading {filename}',
-            worker=self.worker,
-            parent=self)
+            f"Loading {filename}", worker=self.worker, parent=self
+        )
         self.worker.start()
 
     def on_action_open(self):
         confirm = self.get_confirmation_unsaved_changes(
-            'There are unsaved changes. '
-            'Are you sure you want to open a new scene?')
+            "There are unsaved changes. " "Are you sure you want to open a new scene?"
+        )
         if not confirm:
             return
 
         self.cancel_active_modes()
-        filename, f = QtWidgets.QFileDialog.getOpenFileName(
-            parent=self,
-            caption='Open file',
-            filter=f'{constants.APPNAME} File (*.bee)')
+        filename, _ = QtWidgets.QFileDialog.getOpenFileName(
+            parent=self, caption="Open file", filter=f"{constants.APPNAME} File (*.bee)"
+        )
         if filename:
             filename = os.path.normpath(filename)
             self.open_from_file(filename)
@@ -457,33 +453,37 @@ class BeeGraphicsView(MainControlsMixin,
         if errors:
             QtWidgets.QMessageBox.warning(
                 self,
-                'Problem saving file',
-                ('<p>Problem saving file %s</p>'
-                 '<p>File/directory not accessible</p>') % filename)
+                "Problem saving file",
+                (
+                    f"<p>Problem saving file {filename}</p>"
+                    "<p>File/directory not accessible</p>"
+                ),
+            )
         else:
             self.filename = filename
             self.undo_stack.setClean()
 
     def do_save(self, filename, create_new):
         if not fileio.is_bee_file(filename):
-            filename = f'{filename}.bee'
+            filename = f"{filename}.bee"
         self.worker = fileio.ThreadedIO(
-            fileio.save_bee, filename, self.scene, create_new=create_new)
+            fileio.save_bee, filename, self.scene, create_new=create_new
+        )
         self.worker.finished.connect(self.on_saving_finished)
         self.progress = widgets.BeeProgressDialog(
-            f'Saving {filename}',
-            worker=self.worker,
-            parent=self)
+            f"Saving {filename}", worker=self.worker, parent=self
+        )
         self.worker.start()
 
     def on_action_save_as(self):
         self.cancel_active_modes()
         directory = os.path.dirname(self.filename) if self.filename else None
-        filename, f = QtWidgets.QFileDialog.getSaveFileName(
+        filename, _ = QtWidgets.QFileDialog.getSaveFileName(
             parent=self,
-            caption='Save file',
+            caption="Save file",
             directory=directory,
-            filter=f'{constants.APPNAME} File (*.bee)')
+            filter=f"{constants.APPNAME} File (*.bee)",
+        )
         if filename:
             self.do_save(filename, create_new=True)
 
@@ -498,21 +498,24 @@ class BeeGraphicsView(MainControlsMixin,
         directory = os.path.dirname(self.filename) if self.filename else None
         filename, formatstr = QtWidgets.QFileDialog.getSaveFileName(
             parent=self,
-            caption='Export Scene to Image',
+            caption="Export Scene to Image",
             directory=directory,
-            filter=';;'.join(('Image Files (*.png *.jpg *.jpeg *.svg)',
-                              'PNG (*.png)',
-                              'JPEG (*.jpg *.jpeg)',
-                              'SVG (*.svg)')))
+            filter=(
+                "Image Files (*.png *.jpg *.jpeg *.svg);;"
+                "PNG (*.png);;"
+                "JPEG (*.jpg *.jpeg);;"
+                "SVG (*.svg)"
+            ),
+        )
 
         if not filename:
             return
 
-        name, ext = os.path.splitext(filename)
+        _name, ext = os.path.splitext(filename)
         if not ext:
             ext = get_file_extension_from_format(formatstr)
-            filename = f'{filename}.{ext}'
-        logger.debug(f'Got export filename {filename}')
+            filename = f"{filename}.{ext}"
+        logger.debug(f"Got export filename {filename}")
 
         exporter_cls = exporter_registry[ext]
         exporter = exporter_cls(self.scene)
@@ -522,39 +525,36 @@ class BeeGraphicsView(MainControlsMixin,
         self.worker = fileio.ThreadedIO(exporter.export, filename)
         self.worker.finished.connect(self.on_export_finished)
         self.progress = widgets.BeeProgressDialog(
-            f'Exporting {filename}',
-            worker=self.worker,
-            parent=self)
+            f"Exporting {filename}", worker=self.worker, parent=self
+        )
         self.worker.start()
 
     def on_export_finished(self, filename, errors):
         if errors:
-            err_msg = '</br>'.join(str(errors))
+            err_msg = "</br>".join(str(errors))
             QtWidgets.QMessageBox.warning(
                 self,
-                'Problem writing file',
-                f'<p>Problem writing file {filename}</p><p>{err_msg}</p>')
+                "Problem writing file",
+                f"<p>Problem writing file {filename}</p><p>{err_msg}</p>",
+            )
 
     def on_action_export_images(self):
         directory = os.path.dirname(self.filename) if self.filename else None
         directory = QtWidgets.QFileDialog.getExistingDirectory(
-            parent=self,
-            caption='Export Images',
-            directory=directory)
+            parent=self, caption="Export Images", directory=directory
+        )
 
         if not directory:
             return
 
-        logger.debug(f'Got export directory {directory}')
+        logger.debug(f"Got export directory {directory}")
         self.exporter = ImagesToDirectoryExporter(self.scene, directory)
         self.worker = fileio.ThreadedIO(self.exporter.export)
-        self.worker.user_input_required.connect(
-            self.on_export_images_file_exists)
+        self.worker.user_input_required.connect(self.on_export_images_file_exists)
         self.worker.finished.connect(self.on_export_finished)
         self.progress = widgets.BeeProgressDialog(
-            f'Exporting to {directory}',
-            worker=self.worker,
-            parent=self)
+            f"Exporting to {directory}", worker=self.worker, parent=self
+        )
         self.worker.start()
 
     def on_export_images_file_exists(self, filename):
@@ -563,16 +563,16 @@ class BeeGraphicsView(MainControlsMixin,
             self.exporter.handle_existing = dlg.get_answer()
             directory = self.exporter.dirname
             self.progress = widgets.BeeProgressDialog(
-                f'Exporting to {directory}',
-                worker=self.worker,
-                parent=self)
+                f"Exporting to {directory}", worker=self.worker, parent=self
+            )
             self.worker.start()
 
     def on_action_quit(self):
         confirm = self.get_confirmation_unsaved_changes(
-            'There are unsaved changes. Are you sure you want to quit?')
+            "There are unsaved changes. Are you sure you want to quit?"
+        )
         if confirm:
-            logger.info('User quit. Exiting...')
+            logger.info("User quit. Exiting...")
             self.app.quit()
 
     def on_action_settings(self):
@@ -587,12 +587,15 @@ class BeeGraphicsView(MainControlsMixin,
     def on_action_about(self):
         QtWidgets.QMessageBox.about(
             self,
-            f'About {constants.APPNAME}',
-            (f'<h2>{constants.APPNAME} {constants.VERSION}</h2>'
-             f'<p>{constants.APPNAME_FULL}</p>'
-             f'<p>{constants.COPYRIGHT}</p>'
-             f'<p><a href="{constants.WEBSITE}">'
-             f'Visit the {constants.APPNAME} website</a></p>'))
+            f"About {constants.APPNAME}",
+            (
+                f"<h2>{constants.APPNAME} {constants.VERSION}</h2>"
+                f"<p>{constants.APPNAME_FULL}</p>"
+                f"<p>{constants.COPYRIGHT}</p>"
+                f'<p><a href="{constants.WEBSITE}">'
+                f"Visit the {constants.APPNAME} website</a></p>"
+            ),
+        )
 
     def on_action_debuglog(self):
         widgets.DebugLogDialog(self)
@@ -605,17 +608,15 @@ class BeeGraphicsView(MainControlsMixin,
         :param errors: List of filenames that couldn't be loaded
         """
 
-        logger.debug('Insert images finished')
+        logger.debug("Insert images finished")
         if errors:
-            errornames = [
-                f'<li>{fn}</li>' for fn in errors]
-            errornames = '<ul>%s</ul>' % '\n'.join(errornames)
+            errornames = [f"<li>{fn}</li>" for fn in errors]
+            errornames = f"<ul>{"\n".join(errornames)}</ul>"
             num = len(errors)
-            msg = f'{num} image(s) could not be opened.<br/>'
+            msg = f"{num} image(s) could not be opened.<br/>"
             QtWidgets.QMessageBox.warning(
-                self,
-                'Problem loading images',
-                msg + IMG_LOADING_ERROR_MSG + errornames)
+                self, "Problem loading images", msg + IMG_LOADING_ERROR_MSG + errornames
+            )
         self.scene.add_queued_items()
         self.scene.arrange_default()
         self.undo_stack.endMacro()
@@ -626,30 +627,28 @@ class BeeGraphicsView(MainControlsMixin,
         if not pos:
             pos = self.get_view_center()
         self.scene.deselect_all_items()
-        self.undo_stack.beginMacro('Insert Images')
+        self.undo_stack.beginMacro("Insert Images")
         self.worker = fileio.ThreadedIO(
-            fileio.load_images,
-            filenames,
-            self.mapToScene(pos),
-            self.scene)
+            fileio.load_images, filenames, self.mapToScene(pos), self.scene
+        )
         self.worker.progress.connect(self.on_items_loaded)
         self.worker.finished.connect(
-            partial(self.on_insert_images_finished,
-                    not self.scene.items()))
+            partial(self.on_insert_images_finished, not self.scene.items())
+        )
         self.progress = widgets.BeeProgressDialog(
-            'Loading images',
-            worker=self.worker,
-            parent=self)
+            "Loading images", worker=self.worker, parent=self
+        )
         self.worker.start()
 
     def on_action_insert_images(self):
         self.cancel_active_modes()
         formats = self.get_supported_image_formats(QtGui.QImageReader)
-        logger.debug(f'Supported image types for reading: {formats}')
-        filenames, f = QtWidgets.QFileDialog.getOpenFileNames(
+        logger.debug(f"Supported image types for reading: {formats}")
+        filenames, _ = QtWidgets.QFileDialog.getOpenFileNames(
             parent=self,
-            caption='Select one or more images to open',
-            filter=f'Images ({formats})')
+            caption="Select one or more images to open",
+            filter=f"Images ({formats})",
+        )
         self.do_insert_images(filenames)
 
     def on_action_insert_text(self):
@@ -660,7 +659,7 @@ class BeeGraphicsView(MainControlsMixin,
         self.undo_stack.push(commands.InsertItems(self.scene, [item], pos))
 
     def on_action_copy(self):
-        logger.debug('Copying to clipboard...')
+        logger.debug("Copying to clipboard...")
         self.cancel_active_modes()
         clipboard = QtWidgets.QApplication.clipboard()
         items = self.scene.selectedItems(user_only=True)
@@ -676,17 +675,18 @@ class BeeGraphicsView(MainControlsMixin,
         # We set a marker for ourselves in the global clipboard so
         # that we know to look up the internal clipboard when pasting:
         clipboard.mimeData().setData(
-            'beeref/items', QtCore.QByteArray.number(len(items)))
+            "beeref/items", QtCore.QByteArray.number(len(items))
+        )
 
     def on_action_paste(self):
         self.cancel_active_modes()
-        logger.debug('Pasting from clipboard...')
+        logger.debug("Pasting from clipboard...")
         clipboard = QtWidgets.QApplication.clipboard()
         pos = self.mapToScene(self.mapFromGlobal(self.cursor().pos()))
 
         # See if we need to look up the internal clipboard:
-        data = clipboard.mimeData().data('beeref/items')
-        logger.debug(f'Custom data in clipboard: {data}')
+        data = clipboard.mimeData().data("beeref/items")
+        logger.debug(f"Custom data in clipboard: {data}")
         if data and self.scene.internal_clipboard:
             # Checking that internal clipboard exists since the user
             # may have opened a new scene since copying.
@@ -708,27 +708,30 @@ class BeeGraphicsView(MainControlsMixin,
             self.undo_stack.push(commands.InsertItems(self.scene, [item], pos))
             return
 
-        msg = 'No image data or text in clipboard or image too big'
+        msg = "No image data or text in clipboard or image too big"
         logger.info(msg)
         widgets.BeeNotification(self, msg)
 
     def on_action_open_settings_dir(self):
         dirname = os.path.dirname(self.settings.fileName())
-        QtGui.QDesktopServices.openUrl(
-            QtCore.QUrl.fromLocalFile(dirname))
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(dirname))
 
     def on_selection_changed(self):
-        logger.debug('Currently selected items: %s',
-                     len(self.scene.selectedItems(user_only=True)))
-        self.actiongroup_set_enabled('active_when_selection',
-                                     self.scene.has_selection())
-        self.actiongroup_set_enabled('active_when_single_image',
-                                     self.scene.has_single_image_selection())
+        logger.debug(
+            "Currently selected items: %s",
+            len(self.scene.selectedItems(user_only=True)),
+        )
+        self.actiongroup_set_enabled(
+            "active_when_selection", self.scene.has_selection()
+        )
+        self.actiongroup_set_enabled(
+            "active_when_single_image", self.scene.has_single_image_selection()
+        )
 
         if self.scene.has_selection():
             item = self.scene.selectedItems(user_only=True)[0]
-            grayscale = getattr(item, 'grayscale', False)
-            actions.actions['grayscale'].qaction.setChecked(grayscale)
+            grayscale = getattr(item, "grayscale", False)
+            actions.actions["grayscale"].qaction.setChecked(grayscale)
         self.viewport().repaint()
 
     def on_cursor_changed(self, cursor):
@@ -747,22 +750,28 @@ class BeeGraphicsView(MainControlsMixin,
 
         if self.previous_transform:
             return
-        logger.trace('Recalculating scene rectangle...')
+        logger.trace("Recalculating scene rectangle...")
         try:
-            topleft = self.mapFromScene(
-                self.scene.itemsBoundingRect().topLeft())
-            topleft = self.mapToScene(QtCore.QPoint(
-                topleft.x() - self.size().width(),
-                topleft.y() - self.size().height()))
+            topleft = self.mapFromScene(self.scene.itemsBoundingRect().topLeft())
+            topleft = self.mapToScene(
+                QtCore.QPoint(
+                    topleft.x() - self.size().width(),
+                    topleft.y() - self.size().height(),
+                )
+            )
             bottomright = self.mapFromScene(
-                self.scene.itemsBoundingRect().bottomRight())
-            bottomright = self.mapToScene(QtCore.QPoint(
-                bottomright.x() + self.size().width(),
-                bottomright.y() + self.size().height()))
+                self.scene.itemsBoundingRect().bottomRight()
+            )
+            bottomright = self.mapToScene(
+                QtCore.QPoint(
+                    bottomright.x() + self.size().width(),
+                    bottomright.y() + self.size().height(),
+                )
+            )
             self.setSceneRect(QtCore.QRectF(topleft, bottomright))
         except OverflowError:
-            logger.info('Maximum scene size reached')
-        logger.trace('Done recalculating scene rectangle')
+            logger.info("Maximum scene size reached")
+        logger.trace("Done recalculating scene rectangle")
 
     def get_zoom_size(self, func):
         """Calculates the size of all items' bounding box in the view's
@@ -776,12 +785,9 @@ class BeeGraphicsView(MainControlsMixin,
             arguments and turns it into a number, for ex. ``min`` or ``max``.
         """
 
-        topleft = self.mapFromScene(
-            self.scene.itemsBoundingRect().topLeft())
-        bottomright = self.mapFromScene(
-            self.scene.itemsBoundingRect().bottomRight())
-        return func(bottomright.x() - topleft.x(),
-                    bottomright.y() - topleft.y())
+        topleft = self.mapFromScene(self.scene.itemsBoundingRect().topLeft())
+        bottomright = self.mapFromScene(self.scene.itemsBoundingRect().bottomRight())
+        return func(bottomright.x() - topleft.x(), bottomright.y() - topleft.y())
 
     def scale(self, *args, **kwargs):
         super().scale(*args, **kwargs)
@@ -793,7 +799,7 @@ class BeeGraphicsView(MainControlsMixin,
 
     def pan(self, delta):
         if not self.scene.items():
-            logger.debug('No items in scene; ignore pan')
+            logger.debug("No items in scene; ignore pan")
             return
 
         hscroll = self.horizontalScrollBar()
@@ -803,7 +809,7 @@ class BeeGraphicsView(MainControlsMixin,
 
     def zoom(self, delta, anchor):
         if not self.scene.items():
-            logger.debug('No items in scene; ignore zoom')
+            logger.debug("No items in scene; ignore zoom")
             return
 
         # We calculate where the anchor is before and after the zoom
@@ -811,8 +817,7 @@ class BeeGraphicsView(MainControlsMixin,
         # We can't use QGraphicsView's AnchorUnderMouse since it
         # uses the current cursor position while we need the initial mouse
         # press position for zooming with Ctrl + Middle Drag
-        anchor = QtCore.QPoint(round(anchor.x()),
-                               round(anchor.y()))
+        anchor = QtCore.QPoint(round(anchor.x()), round(anchor.y()))
         ref_point = self.mapToScene(anchor)
         if delta == 0:
             return
@@ -821,35 +826,34 @@ class BeeGraphicsView(MainControlsMixin,
             if self.get_zoom_size(max) < 10000000:
                 self.scale(factor, factor)
             else:
-                logger.debug('Maximum zoom size reached')
+                logger.debug("Maximum zoom size reached")
                 return
         else:
             if self.get_zoom_size(min) > 50:
-                self.scale(1/factor, 1/factor)
+                self.scale(1 / factor, 1 / factor)
             else:
-                logger.debug('Minimum zoom size reached')
+                logger.debug("Minimum zoom size reached")
                 return
 
         self.pan(self.mapFromScene(ref_point) - anchor)
         self.reset_previous_transform()
 
     def wheelEvent(self, event):
-        action, inverted\
-            = self.keyboard_settings.mousewheel_action_for_event(event)
+        action, inverted = self.keyboard_settings.mousewheel_action_for_event(event)
 
         delta = event.angleDelta().y()
         if inverted:
             delta = delta * -1
 
-        if action == 'zoom':
+        if action == "zoom":
             self.zoom(delta, event.position())
             event.accept()
             return
-        if action == 'pan_horizontal':
+        if action == "pan_horizontal":
             self.pan(QtCore.QPointF(0, 0.5 * delta))
             event.accept()
             return
-        if action == 'pan_vertical':
+        if action == "pan_vertical":
             self.pan(QtCore.QPointF(0.5 * delta, 0))
             event.accept()
             return
@@ -859,26 +863,25 @@ class BeeGraphicsView(MainControlsMixin,
             return
 
         if self.active_mode == self.SAMPLE_COLOR_MODE:
-            if (event.button() == Qt.MouseButton.LeftButton):
-                color = self.scene.sample_color_at(
-                    self.mapToScene(event.pos()))
+            if event.button() == Qt.MouseButton.LeftButton:
+                color = self.scene.sample_color_at(self.mapToScene(event.pos()))
                 if color:
                     name = qcolor_to_hex(color)
                     clipboard = QtWidgets.QApplication.clipboard()
                     clipboard.setText(name)
                     self.scene.internal_clipboard = []
-                    msg = f'Copied color to clipboard: {name}'
+                    msg = f"Copied color to clipboard: {name}"
                     logger.debug(msg)
                     widgets.BeeNotification(self, msg)
                 else:
-                    logger.debug('No color found')
+                    logger.debug("No color found")
             self.cancel_sample_color_mode()
             event.accept()
             return
 
         action, inverted = self.keyboard_settings.mouse_action_for_event(event)
 
-        if action == 'zoom':
+        if action == "zoom":
             self.active_mode = self.ZOOM_MODE
             self.event_start = event.position()
             self.event_anchor = event.position()
@@ -886,8 +889,8 @@ class BeeGraphicsView(MainControlsMixin,
             event.accept()
             return
 
-        if action == 'pan':
-            logger.trace('Begin pan')
+        if action == "pan":
+            logger.trace("Begin pan")
             self.active_mode = self.PAN_MODE
             self.event_start = event.position()
             self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
@@ -922,7 +925,8 @@ class BeeGraphicsView(MainControlsMixin,
         if self.active_mode == self.SAMPLE_COLOR_MODE:
             self.sample_color_widget.update(
                 event.position(),
-                self.scene.sample_color_at(self.mapToScene(event.pos())))
+                self.scene.sample_color_at(self.mapToScene(event.pos())),
+            )
             event.accept()
             return
 
@@ -932,7 +936,7 @@ class BeeGraphicsView(MainControlsMixin,
 
     def mouseReleaseEvent(self, event):
         if self.active_mode == self.PAN_MODE:
-            logger.trace('End pan')
+            logger.trace("End pan")
             self.viewport().unsetCursor()
             self.active_mode = None
             event.accept()

@@ -18,10 +18,8 @@ import logging
 from PyQt6 import QtCore, QtGui
 from PyQt6.QtCore import Qt
 
-from beeref import commands, widgets
+from beeref import commands, fileio, widgets
 from beeref.items import BeePixmapItem
-from beeref import fileio
-
 
 logger = logging.getLogger(__name__)
 
@@ -37,8 +35,7 @@ class MainControlsMixin:
     def init_main_controls(self, main_window):
         self.main_window = main_window
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.customContextMenuRequested.connect(
-            self.control_target.on_context_menu)
+        self.customContextMenuRequested.connect(self.control_target.on_context_menu)
         self.setAcceptDrops(True)
         self.movewin_active = False
 
@@ -51,36 +48,34 @@ class MainControlsMixin:
 
     @property
     def viewport_or_self(self):
-        if hasattr(self, 'viewport'):
+        if hasattr(self, "viewport"):
             return self.viewport()
         return self
 
     def enter_movewin_mode(self):
-        logger.debug('Entering movewin mode')
+        logger.debug("Entering movewin mode")
         self.setMouseTracking(True)
         self.movewin_active = True
         self.viewport_or_self.setCursor(Qt.CursorShape.SizeAllCursor)
         self.event_start = QtCore.QPointF(self.cursor().pos())
-        if hasattr(self, 'disable_mouse_events'):
+        if hasattr(self, "disable_mouse_events"):
             self.disable_mouse_events()
 
     def exit_movewin_mode(self):
-        logger.debug('Exiting movewin mode')
+        logger.debug("Exiting movewin mode")
         self.setMouseTracking(False)
         self.movewin_active = False
         self.viewport_or_self.unsetCursor()
-        if hasattr(self, 'enable_mouse_events'):
+        if hasattr(self, "enable_mouse_events"):
             self.enable_mouse_events()
 
     def dragEnterEvent(self, event):
         mimedata = event.mimeData()
-        logger.debug(f'Drag enter event: {mimedata.formats()}')
-        if mimedata.hasUrls():
-            event.acceptProposedAction()
-        elif mimedata.hasImage():
+        logger.debug(f"Drag enter event: {mimedata.formats()}")
+        if mimedata.hasUrls() or mimedata.hasImage():
             event.acceptProposedAction()
         else:
-            msg = 'Attempted drop not an image or image too big'
+            msg = "Attempted drop not an image or image too big"
             logger.info(msg)
             widgets.BeeNotification(self.control_target, msg)
 
@@ -89,16 +84,14 @@ class MainControlsMixin:
 
     def dropEvent(self, event):
         mimedata = event.mimeData()
-        logger.debug(f'Handling file drop: {mimedata.formats()}')
-        pos = QtCore.QPoint(round(event.position().x()),
-                            round(event.position().y()))
+        logger.debug(f"Handling file drop: {mimedata.formats()}")
+        pos = QtCore.QPoint(round(event.position().x()), round(event.position().y()))
         if mimedata.hasUrls():
-            logger.debug(f'Found dropped urls: {mimedata.urls()}')
+            logger.debug(f"Found dropped urls: {mimedata.urls()}")
             if not self.control_target.scene.items():
                 # Check if we have a bee file we can open directly
                 path = mimedata.urls()[0]
-                if (path.isLocalFile()
-                        and fileio.is_bee_file(path.toLocalFile())):
+                if path.isLocalFile() and fileio.is_bee_file(path.toLocalFile()):
                     self.control_target.open_from_file(path.toLocalFile())
                     return
             self.control_target.do_insert_images(mimedata.urls(), pos)
@@ -107,9 +100,10 @@ class MainControlsMixin:
             item = BeePixmapItem(img)
             pos = self.control_target.mapToScene(pos)
             self.control_target.undo_stack.push(
-                commands.InsertItems(self.control_target.scene, [item], pos))
+                commands.InsertItems(self.control_target.scene, [item], pos)
+            )
         else:
-            logger.info('Drop not an image')
+            logger.info("Drop not an image")
 
     def mousePressEventMainControls(self, event):
         if self.movewin_active:
@@ -117,9 +111,10 @@ class MainControlsMixin:
             event.accept()
             return True
 
-        action, inverted =\
+        action, _inverted = (
             self.control_target.keyboard_settings.mouse_action_for_event(event)
-        if action == 'movewindow':
+        )
+        if action == "movewindow":
             self.enter_movewin_mode()
             event.accept()
             return True
@@ -129,8 +124,10 @@ class MainControlsMixin:
             pos = self.mapToGlobal(event.position())
             delta = pos - self.event_start
             self.event_start = pos
-            self.main_window.move(self.main_window.x() + int(delta.x()),
-                                  self.main_window.y() + int(delta.y()))
+            self.main_window.move(
+                self.main_window.x() + int(delta.x()),
+                self.main_window.y() + int(delta.y()),
+            )
             event.accept()
             return True
 

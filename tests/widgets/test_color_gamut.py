@@ -28,8 +28,7 @@ def test_gamut_painter_thread_generates_image(view, imgfilename3x3):
     assert image.allGray() is False
 
 
-def test_gamut_painter_thread_generates_image_below_threshold(
-        view, imgfilename3x3):
+def test_gamut_painter_thread_generates_image_below_threshold(view, imgfilename3x3):
     item = BeePixmapItem(QtGui.QImage(imgfilename3x3))
     view.scene.addItem(item)
     dialog = GamutDialog(view, item)

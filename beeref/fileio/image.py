@@ -16,15 +16,13 @@
 import logging
 import os.path
 import tempfile
-from urllib.error import URLError
 from urllib import parse, request
-
-from PyQt6 import QtGui
+from urllib.error import URLError
 
 import exif
-from lxml import etree
 import plum
-
+from lxml import etree
+from PyQt6 import QtGui
 
 logger = logging.getLogger(__name__)
 
@@ -38,20 +36,20 @@ def exif_rotated_image(path=None):
     if img.isNull():
         return img
 
-    with open(path, 'rb') as f:
+    with open(path, "rb") as f:
         try:
             exifimg = exif.Image(f)
-        except (plum.exceptions.UnpackError, NotImplementedError):
-            logger.exception(f'Exif parser failed on image: {path}')
+        except plum.exceptions.UnpackError, NotImplementedError:
+            logger.exception(f"Exif parser failed on image: {path}")
             return img
 
     try:
-        if 'orientation' in exifimg.list_all():
+        if "orientation" in exifimg.list_all():
             orientation = exifimg.orientation
         else:
             return img
-    except (NotImplementedError, ValueError):
-        logger.exception(f'Exif failed reading orientation of image: {path}')
+    except NotImplementedError, ValueError:
+        logger.exception(f"Exif failed reading orientation of image: {path}")
         return img
 
     transform = QtGui.QTransform()
@@ -65,15 +63,13 @@ def exif_rotated_image(path=None):
         return img.mirrored(horizontal=False, vertical=True)
     if orientation == exif.Orientation.LEFT_TOP:
         transform.rotate(90)
-        return img.transformed(transform).mirrored(
-            horizontal=True, vertical=False)
+        return img.transformed(transform).mirrored(horizontal=True, vertical=False)
     if orientation == exif.Orientation.RIGHT_TOP:
         transform.rotate(90)
         return img.transformed(transform)
     if orientation == exif.Orientation.RIGHT_BOTTOM:
         transform.rotate(270)
-        return img.transformed(transform).mirrored(
-            horizontal=True, vertical=False)
+        return img.transformed(transform).mirrored(horizontal=True, vertical=False)
     if orientation == exif.Orientation.LEFT_BOTTOM:
         transform.rotate(270)
         return img.transformed(transform)
@@ -90,24 +86,24 @@ def load_image(path):
         return (exif_rotated_image(path), path)
 
     url = bytes(path.toEncoded()).decode()
-    domain = '.'.join(parse.urlparse(url).netloc.split(".")[-2:])
+    domain = ".".join(parse.urlparse(url).netloc.split(".")[-2:])
     img = exif_rotated_image()
-    if domain == 'pinterest.com':
+    if domain == "pinterest.com":
         try:
             page_data = request.urlopen(url).read()
             root = etree.HTML(page_data)
-            url = root.xpath("//img")[0].get('src')
-        except Exception as e:
-            logger.debug(f'Pinterest image download failed: {e}')
+            url = root.xpath("//img")[0].get("src")
+        except Exception as e:  # noqa: BLE001
+            logger.debug(f"Pinterest image download failed: {e}")
     try:
         imgdata = request.urlopen(url).read()
     except URLError as e:
-        logger.debug(f'Downloading image failed: {e.reason}')
+        logger.debug(f"Downloading image failed: {e.reason}")
     else:
         with tempfile.TemporaryDirectory() as tmp:
-            fname = os.path.join(tmp, 'img')
-            with open(fname, 'wb') as f:
+            fname = os.path.join(tmp, "img")
+            with open(fname, "wb") as f:
                 f.write(imgdata)
-                logger.debug(f'Temporarily saved in: {fname}')
+                logger.debug(f"Temporarily saved in: {fname}")
             img = exif_rotated_image(fname)
     return (img, url)

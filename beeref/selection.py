@@ -22,16 +22,14 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QGraphicsItem
 
+from beeref import commands, utils
 from beeref.assets import BeeAssets
-from beeref import commands
 from beeref.config import CommandlineArgs
 from beeref.constants import COLORS
-from beeref import utils
-
 
 commandline_args = CommandlineArgs()
 logger = logging.getLogger(__name__)
-SELECT_COLOR = QtGui.QColor(*COLORS['Scene:Selection'])
+SELECT_COLOR = QtGui.QColor(*COLORS["Scene:Selection"])
 
 
 def with_anchor(func):
@@ -44,11 +42,10 @@ def with_anchor(func):
         # We calculate where the anchor is before and after the transformation
         # and then move the item accordingly to keep the anchor fixed
 
-        anchor = kwargs.pop('anchor', None)
-        if not anchor:
-            if args and isinstance(args[-1], QtCore.QPointF):
-                anchor = args[-1]
-                args = args[:-1]
+        anchor = kwargs.pop("anchor", None)
+        if not anchor and args and isinstance(args[-1], QtCore.QPointF):
+            anchor = args[-1]
+            args = args[:-1]
 
         anchor = anchor or QtCore.QPointF(0, 0)
         prev = self.mapToScene(anchor)
@@ -66,12 +63,12 @@ class BaseItemMixin:
         if value <= 0:
             return
 
-        logger.debug(f'Setting scale for {self} to {value}')
+        logger.debug(f"Setting scale for {self} to {value}")
         self.prepareGeometryChange()
         super().setScale(value)
 
     def setZValue(self, value):
-        logger.debug(f'Setting z-value for {self} to {value}')
+        logger.debug(f"Setting z-value for {self} to {value}")
         super().setZValue(value)
         if self.scene():
             self.scene().max_z = max(self.scene().max_z, value)
@@ -82,7 +79,7 @@ class BaseItemMixin:
 
     @with_anchor
     def setRotation(self, value):
-        logger.debug(f'Setting rotation for {self} to {value}')
+        logger.debug(f"Setting rotation for {self} to {value}")
         super().setRotation(value % 360)
 
     def flip(self):
@@ -151,7 +148,8 @@ class SelectableMixin(BaseItemMixin):
         self.setAcceptHoverEvents(True)
         self.setFlags(
             QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemIsMovable
-            | QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
+            | QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
+        )
 
         self.viewport_scale = 1
         self.active_mode = None
@@ -169,7 +167,7 @@ class SelectableMixin(BaseItemMixin):
         # It can happen that the item is already removed from
         # the scene but its boundingRect is still needed. Keep the
         # last known scaling factor for that case
-        return value / getattr(self, '_view_scale', 1) / self.scale()
+        return value / getattr(self, "_view_scale", 1) / self.scale()
 
     @property
     def select_resize_size(self):
@@ -181,15 +179,13 @@ class SelectableMixin(BaseItemMixin):
 
     def select_handle_free_center(self):
         """This area should always trigger regular move operations,
-         even if it is covered by selection scale/flip/... handles.
-         This ensures that small items can always still be moved/edited.
+        even if it is covered by selection scale/flip/... handles.
+        This ensures that small items can always still be moved/edited.
         """
         size = self.fixed_length_for_viewport(self.SELECT_FREE_CENTER)
         return QtCore.QRectF(
-            self.center.x() - size/2,
-            self.center.y() - size/2,
-            size,
-            size)
+            self.center.x() - size / 2, self.center.y() - size / 2, size, size
+        )
 
     def draw_debug_shape(self, painter, shape, r, g, b):
         color = QtGui.QColor(r, g, b, 50)
@@ -203,16 +199,17 @@ class SelectableMixin(BaseItemMixin):
             self.draw_debug_shape(painter, self.shape(), 255, 0, 0)
         if commandline_args.debug_boundingrects:
             self.draw_debug_shape(painter, self.boundingRect(), 0, 255, 0)
-        if (commandline_args.debug_handles and self.has_selection_handles()):
+        if commandline_args.debug_handles and self.has_selection_handles():
             for corner in self.corners:
+                self.draw_debug_shape(painter, self.get_scale_bounds(corner), 0, 0, 255)
                 self.draw_debug_shape(
-                    painter, self.get_scale_bounds(corner), 0, 0, 255)
-                self.draw_debug_shape(
-                    painter, self.get_rotate_bounds(corner), 0, 255, 255)
+                    painter, self.get_rotate_bounds(corner), 0, 255, 255
+                )
             for edge in self.get_flip_bounds():
-                self.draw_debug_shape(painter, edge['rect'], 255, 255, 0)
+                self.draw_debug_shape(painter, edge["rect"], 255, 255, 0)
             self.draw_debug_shape(
-                painter, self.select_handle_free_center(), 255, 0, 255)
+                painter, self.select_handle_free_center(), 255, 0, 255
+            )
 
     def paint_selectable(self, painter, option, widget):
         self.paint_debug(painter, option, widget)
@@ -240,10 +237,12 @@ class SelectableMixin(BaseItemMixin):
     @property
     def corners(self):
         """The corners of the item. Used for scale and rotate handles."""
-        return (self.bounding_rect_unselected().topLeft(),
-                self.bounding_rect_unselected().topRight(),
-                self.bounding_rect_unselected().bottomRight(),
-                self.bounding_rect_unselected().bottomLeft())
+        return (
+            self.bounding_rect_unselected().topLeft(),
+            self.bounding_rect_unselected().topRight(),
+            self.bounding_rect_unselected().bottomRight(),
+            self.bounding_rect_unselected().bottomLeft(),
+        )
 
     @property
     def corners_scene_coords(self):
@@ -255,11 +254,14 @@ class SelectableMixin(BaseItemMixin):
         """The interactable shape of the scale handles. The scale handles sit
         centered around the visible handle."""
         path = QtGui.QPainterPath()
-        path.addRect(QtCore.QRectF(
-            corner.x() - self.select_resize_size/2 - margin,
-            corner.y() - self.select_resize_size/2 - margin,
-            self.select_resize_size + 2 * margin,
-            self.select_resize_size + 2 * margin))
+        path.addRect(
+            QtCore.QRectF(
+                corner.x() - self.select_resize_size / 2 - margin,
+                corner.y() - self.select_resize_size / 2 - margin,
+                self.select_resize_size + 2 * margin,
+                self.select_resize_size + 2 * margin,
+            )
+        )
         return path
 
     def get_rotate_bounds(self, corner):
@@ -306,40 +308,44 @@ class SelectableMixin(BaseItemMixin):
         return [
             # top:
             {
-                'rect': QtCore.QRectF(
+                "rect": QtCore.QRectF(
                     origin.x() + inner_margin,
                     origin.y() - outer_margin,
                     self.width - 2 * inner_margin,
-                    outer_margin + inner_margin),
-                'flip_v': True,
+                    outer_margin + inner_margin,
+                ),
+                "flip_v": True,
             },
             # bottom:
             {
-                'rect': QtCore.QRectF(
+                "rect": QtCore.QRectF(
                     origin.x() + inner_margin,
                     origin.y() + self.height - inner_margin,
                     self.width - 2 * inner_margin,
-                    outer_margin + inner_margin),
-                'flip_v': True,
+                    outer_margin + inner_margin,
+                ),
+                "flip_v": True,
             },
             # left:
             {
-                'rect': QtCore.QRectF(
+                "rect": QtCore.QRectF(
                     origin.x() - outer_margin,
                     origin.y() + inner_margin,
                     outer_margin + inner_margin,
-                    self.height - 2 * inner_margin),
-                'flip_v': False,
+                    self.height - 2 * inner_margin,
+                ),
+                "flip_v": False,
             },
             # right:
             {
-                'rect': QtCore.QRectF(
+                "rect": QtCore.QRectF(
                     origin.x() + self.width - inner_margin,
                     origin.y() + inner_margin,
                     outer_margin + inner_margin,
-                    self.height - 2 * inner_margin),
-                'flip_v': False,
-            }
+                    self.height - 2 * inner_margin,
+                ),
+                "flip_v": False,
+            },
         ]
 
     def boundingRect(self):
@@ -349,14 +355,16 @@ class SelectableMixin(BaseItemMixin):
         # Add extra space for the interactive areas
         margin = self.select_resize_size / 2 + self.select_rotate_size
         return self.bounding_rect_unselected().marginsAdded(
-            QtCore.QMarginsF(margin, margin, margin, margin))
+            QtCore.QMarginsF(margin, margin, margin, margin)
+        )
 
     def shape(self):
         path = QtGui.QPainterPath()
         if self.has_selection_handles():
             margin = self.select_resize_size / 2
             rect = self.bounding_rect_unselected().marginsAdded(
-                QtCore.QMarginsF(margin, margin, margin, margin))
+                QtCore.QMarginsF(margin, margin, margin, margin)
+            )
             path.addRect(rect)
             for corner in self.corners:
                 path.addPath(self.get_rotate_bounds(corner))
@@ -379,15 +387,14 @@ class SelectableMixin(BaseItemMixin):
         for corner in self.corners:
             # See if we need to change the cursor for interactable areas
             if self.get_scale_bounds(corner).contains(event.pos()):
-                self.scene().cursor_changed.emit(
-                    self.get_corner_scale_cursor(corner))
+                self.scene().cursor_changed.emit(self.get_corner_scale_cursor(corner))
                 self.set_cursor(self.get_corner_scale_cursor(corner))
                 return
             elif self.get_rotate_bounds(corner).contains(event.pos()):
                 self.set_cursor(BeeAssets().cursor_rotate)
                 return
         for edge in self.get_flip_bounds():
-            if edge['rect'].contains(event.pos()):
+            if edge["rect"].contains(event.pos()):
                 if self.get_edge_flips_v(edge):
                     self.set_cursor(BeeAssets().cursor_flip_v)
                 else:
@@ -415,17 +422,16 @@ class SelectableMixin(BaseItemMixin):
             super().mousePressEvent(event)
             return
 
-        if (event.button() == Qt.MouseButton.LeftButton
-                and self.has_selection_handles()):
+        if event.button() == Qt.MouseButton.LeftButton and self.has_selection_handles():
             for corner in self.corners:
                 # Check if we are in one of the corner's scale areas
                 if self.get_scale_bounds(corner).contains(event.pos()):
                     # Start scale action for this corner
                     self.active_mode = self.SCALE_MODE
                     self.event_direction = self.get_direction_from_center(
-                        event.scenePos())
-                    self.event_anchor = self.mapToScene(
-                        self.get_scale_anchor(corner))
+                        event.scenePos()
+                    )
+                    self.event_anchor = self.mapToScene(self.get_scale_anchor(corner))
                     for item in self.selection_action_items():
                         item.scale_orig_factor = item.scale()
                     event.accept()
@@ -435,22 +441,23 @@ class SelectableMixin(BaseItemMixin):
                     # Start rotate action
                     self.active_mode = self.ROTATE_MODE
                     self.event_anchor = self.center_scene_coords
-                    self.rotate_start_angle = self.get_rotate_angle(
-                        event.scenePos())
+                    self.rotate_start_angle = self.get_rotate_angle(event.scenePos())
                     for item in self.selection_action_items():
                         item.rotate_orig_degrees = item.rotation()
                     event.accept()
                     return
                 # Check if we are in one of the flip edges:
                 for edge in self.get_flip_bounds():
-                    if edge['rect'].contains(event.pos()):
+                    if edge["rect"].contains(event.pos()):
                         self.active_mode = self.FLIP_MODE
                         event.accept()
                         self.scene().undo_stack.push(
                             commands.FlipItems(
                                 self.selection_action_items(),
                                 self.center_scene_coords,
-                                vertical=self.get_edge_flips_v(edge)))
+                                vertical=self.get_edge_flips_v(edge),
+                            )
+                        )
                         return
 
         super().mousePressEvent(event)
@@ -466,14 +473,18 @@ class SelectableMixin(BaseItemMixin):
     def get_scale_anchor(self, corner):
         """Get the anchor around which the scale for this corner operates."""
         origin = self.bounding_rect_unselected().topLeft()
-        return QtCore.QPointF(self.width - corner.x() + 2*origin.x(),
-                              self.height - corner.y() + 2*origin.y())
+        return QtCore.QPointF(
+            self.width - corner.x() + 2 * origin.x(),
+            self.height - corner.y() + 2 * origin.y(),
+        )
 
     def get_corner_direction(self, corner):
         """Get the direction facing away from the center, e.g. the direction
         in which the scale for this corner increases."""
-        return QtCore.QPointF(1 if corner.x() > self.center.x() else -1,
-                              1 if corner.y() > self.center.y() else -1)
+        return QtCore.QPointF(
+            1 if corner.x() > self.center.x() else -1,
+            1 if corner.y() > self.center.y() else -1,
+        )
 
     def get_direction_from_center(self, pos):
         """The direction of a point in relation to the item's center."""
@@ -504,7 +515,8 @@ class SelectableMixin(BaseItemMixin):
 
         is_topleft_or_bottomright = corner in (
             self.bounding_rect_unselected().topLeft(),
-            self.bounding_rect_unselected().bottomRight())
+            self.bounding_rect_unselected().bottomRight(),
+        )
         return self.get_diag_cursor(is_topleft_or_bottomright)
 
     def get_diag_cursor(self, is_topleft_or_bottomright):
@@ -515,33 +527,45 @@ class SelectableMixin(BaseItemMixin):
             if 22.5 < rotation < 67.5:
                 return Qt.CursorShape.SizeVerCursor
             elif 67.5 < rotation < 112.5:
-                return (Qt.CursorShape.SizeFDiagCursor if flipped
-                        else Qt.CursorShape.SizeBDiagCursor)
+                return (
+                    Qt.CursorShape.SizeFDiagCursor
+                    if flipped
+                    else Qt.CursorShape.SizeBDiagCursor
+                )
             elif 112.5 < rotation < 157.5:
                 return Qt.CursorShape.SizeHorCursor
             else:
-                return (Qt.CursorShape.SizeBDiagCursor if flipped
-                        else Qt.CursorShape.SizeFDiagCursor)
+                return (
+                    Qt.CursorShape.SizeBDiagCursor
+                    if flipped
+                    else Qt.CursorShape.SizeFDiagCursor
+                )
         else:
             if 22.5 < rotation < 67.5:
                 return Qt.CursorShape.SizeHorCursor
             elif 67.5 < rotation < 112.5:
-                return (Qt.CursorShape.SizeBDiagCursor if flipped
-                        else Qt.CursorShape.SizeFDiagCursor)
+                return (
+                    Qt.CursorShape.SizeBDiagCursor
+                    if flipped
+                    else Qt.CursorShape.SizeFDiagCursor
+                )
             elif 112.5 < rotation < 157.5:
                 return Qt.CursorShape.SizeVerCursor
             else:
-                return (Qt.CursorShape.SizeFDiagCursor if flipped
-                        else Qt.CursorShape.SizeBDiagCursor)
+                return (
+                    Qt.CursorShape.SizeFDiagCursor
+                    if flipped
+                    else Qt.CursorShape.SizeBDiagCursor
+                )
 
     def get_edge_flips_v(self, edge):
         """Returns ``True`` if the given edge invokes a horizontal flip,
         ``False`` if it invokes a vertical flip."""
 
         if 45 < self.rotation() < 135 or 225 < self.rotation() < 315:
-            return not edge['flip_v']
+            return not edge["flip_v"]
         else:
-            return edge['flip_v']
+            return edge["flip_v"]
 
     def mouseMoveEvent(self, event):
         if (event.scenePos() - self.event_start).manhattanLength() > 5:
@@ -550,18 +574,23 @@ class SelectableMixin(BaseItemMixin):
         if self.active_mode == self.SCALE_MODE:
             factor = self.get_scale_factor(event)
             for item in self.selection_action_items():
-                item.setScale(item.scale_orig_factor * factor,
-                              item.mapFromScene(self.event_anchor))
+                item.setScale(
+                    item.scale_orig_factor * factor,
+                    item.mapFromScene(self.event_anchor),
+                )
             event.accept()
             return
         if self.active_mode == self.ROTATE_MODE:
-            snap = (event.modifiers() == Qt.KeyboardModifier.ControlModifier
-                    or event.modifiers() == Qt.KeyboardModifier.ShiftModifier)
+            snap = (
+                event.modifiers() == Qt.KeyboardModifier.ControlModifier
+                or event.modifiers() == Qt.KeyboardModifier.ShiftModifier
+            )
             delta = self.get_rotate_delta(event.scenePos(), snap)
             for item in self.selection_action_items():
                 item.setRotation(
                     item.rotate_orig_degrees + delta * item.flip(),
-                    item.mapFromScene(self.event_anchor))
+                    item.mapFromScene(self.event_anchor),
+                )
             event.accept()
             return
         if self.active_mode == self.FLIP_MODE:
@@ -581,7 +610,9 @@ class SelectableMixin(BaseItemMixin):
                         self.selection_action_items(),
                         self.get_scale_factor(event),
                         self.event_anchor,
-                        ignore_first_redo=True))
+                        ignore_first_redo=True,
+                    )
+                )
             event.accept()
             self.active_mode = None
             return
@@ -593,13 +624,15 @@ class SelectableMixin(BaseItemMixin):
                         self.selection_action_items(),
                         self.get_rotate_delta(event.scenePos()),
                         self.event_anchor,
-                        ignore_first_redo=True))
+                        ignore_first_redo=True,
+                    )
+                )
             event.accept()
             self.active_mode = None
             return
         elif self.active_mode == self.FLIP_MODE:
             for edge in self.get_flip_bounds():
-                if edge['rect'].contains(event.pos()):
+                if edge["rect"].contains(event.pos()):
                     # We have already flipped on MousePress, but we
                     # still need to accept the event here as to not
                     # initiate an item move
@@ -615,22 +648,21 @@ class SelectableMixin(BaseItemMixin):
     def itemChange(self, change, value):
         if change == QGraphicsItem.GraphicsItemChange.ItemSelectedChange:
             self.prepareGeometryChange()
-            if hasattr(self, 'on_selected_change'):
+            if hasattr(self, "on_selected_change"):
                 self.on_selected_change(value)
         return super().itemChange(change, value)
 
 
-class MultiSelectItem(SelectableMixin,
-                      QtWidgets.QGraphicsRectItem):
+class MultiSelectItem(SelectableMixin, QtWidgets.QGraphicsRectItem):
     """The multi selection outline around all selected items."""
 
     def __init__(self):
         super().__init__()
-        logger.debug(f'Initialized {self}')
+        logger.debug(f"Initialized {self}")
         self.init_selectable()
 
     def __str__(self):
-        return (f'MultiSelectItem {self.width} x {self.height}')
+        return f"MultiSelectItem {self.width} x {self.height}"
 
     def paint(self, painter, option, widget):
         self.paint_selectable(painter, option, widget)
@@ -642,8 +674,7 @@ class MultiSelectItem(SelectableMixin,
         return True
 
     def selection_action_items(self):
-        """The items affected by selection actions like scaling and rotating.
-        """
+        """The items affected by selection actions like scaling and rotating."""
         if self.scene():
             return list(self.scene().selectedItems())
         return []
@@ -657,7 +688,7 @@ class MultiSelectItem(SelectableMixin,
     def fit_selection_area(self, rect):
         """Updates itself to fit the given selection area."""
 
-        logger.trace(f'Fit selection area to {rect}')
+        logger.trace(f"Fit selection area to {rect}")
 
         # Only update when values have changed, otherwise we end up in an
         # infinite event loop sceneChange -> itemChange -> sceneChange ...
@@ -675,8 +706,10 @@ class MultiSelectItem(SelectableMixin,
             self.setTransform(QtGui.QTransform.fromScale(1, 1))
 
     def mousePressEvent(self, event):
-        if (event.button() == Qt.MouseButton.LeftButton
-                and event.modifiers() == Qt.KeyboardModifier.ControlModifier):
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and event.modifiers() == Qt.KeyboardModifier.ControlModifier
+        ):
             # We still need to be able to select additional images
             # within/"under" the multi select rectangle, so let ctrl+click
             # events pass through
@@ -700,10 +733,10 @@ class RubberbandItem(BaseItemMixin, QtWidgets.QGraphicsRectItem):
         self.setPen(pen)
 
     def __str__(self):
-        return (f'RubberbandItem {self.width} x {self.height}')
+        return f"RubberbandItem {self.width} x {self.height}"
 
     def fit(self, point1, point2):
         """Updates itself to fit the two given points."""
 
         self.setRect(utils.get_rect_from_points(point1, point2))
-        logger.trace(f'Updated rubberband {self}')
+        logger.trace(f"Updated rubberband {self}")

@@ -19,7 +19,6 @@ import os.path
 
 from PyQt6 import QtCore
 
-
 logging.TRACE = 5
 
 
@@ -27,7 +26,7 @@ class BeeLogger(logging.Logger):
 
     def __init__(self, name, level=logging.NOTSET):
         super().__init__(name, level)
-        logging.addLevelName(logging.TRACE, 'TRACE')
+        logging.addLevelName(logging.TRACE, "TRACE")
 
     def trace(self, msg, *args, **kwargs):
         self.log(logging.TRACE, msg, *args, **kwargs)
@@ -44,7 +43,7 @@ class BeeRotatingFileHandler(logging.handlers.RotatingFileHandler):
         super().__init__(filename, **kwargs)
 
 
-qtlogger = logging.getLogger('Qt')
+qtlogger = logging.getLogger("Qt")
 
 
 def qt_message_handler(mode, context, message):
@@ -56,7 +55,9 @@ def qt_message_handler(mode, context, message):
         QtCore.QtMsgType.QtFatalMsg: qtlogger.fatal,
     }
     if context and (context.file or context.line or context.function):
-        message = (f'{message}: File {context.file}, line {context.line}, '
-                   f'in {context.function}')
+        message = (
+            f"{message}: File {context.file}, line {context.line}, "
+            f"in {context.function}"
+        )
 
     logfuncs[mode](message)

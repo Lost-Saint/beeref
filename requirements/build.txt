@@ -1,3 +1,0 @@
-# For the build action on github
-
-pyinstaller==6.6.0

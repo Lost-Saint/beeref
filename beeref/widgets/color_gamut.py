@@ -16,9 +16,8 @@
 import logging
 import math
 
-from PyQt6 import QtWidgets, QtGui, QtCore
+from PyQt6 import QtCore, QtGui, QtWidgets
 from PyQt6.QtCore import Qt
-
 
 logger = logging.getLogger(__name__)
 
@@ -35,10 +34,11 @@ class GamutPainterThread(QtCore.QThread):
         self.parent = parent
 
     def run(self):
-        logger.debug('Start drawing gamut image...')
+        logger.debug("Start drawing gamut image...")
         self.image = QtGui.QImage(
             QtCore.QSize(2 * self.radius, 2 * self.radius),
-            QtGui.QImage.Format.Format_ARGB32)
+            QtGui.QImage.Format.Format_ARGB32,
+        )
         self.image.fill(QtGui.QColor(0, 0, 0, 0))
 
         painter = QtGui.QPainter(self.image)
@@ -47,7 +47,7 @@ class GamutPainterThread(QtCore.QThread):
         painter.setPen(Qt.PenStyle.NoPen)
         center = QtCore.QPoint(self.radius, self.radius)
         painter.drawEllipse(center, self.radius, self.radius)
-        logger.debug(f'Threshold: {self.parent.threshold}')
+        logger.debug(f"Threshold: {self.parent.threshold}")
 
         for (hue, saturation), count in self.item.color_gamut.items():
             if count < self.parent.threshold:
@@ -61,7 +61,7 @@ class GamutPainterThread(QtCore.QThread):
             painter.setBrush(QtGui.QBrush(color))
             painter.drawEllipse(QtCore.QPoint(x, y), 3, 3)
 
-        logger.debug('Finished drawing gamut image.')
+        logger.debug("Finished drawing gamut image.")
         self.finished.emit(self.image)
 
 
@@ -80,7 +80,7 @@ class GamutWidget(QtWidgets.QWidget):
         return self.parent().threshold_input.value()
 
     def on_gamut_finished(self, image):
-        logger.debug('Gamut image update received')
+        logger.debug("Gamut image update received")
         self.image = image
         self.update()
 
@@ -99,19 +99,19 @@ class GamutWidget(QtWidgets.QWidget):
             y = max((self.size().height() - size) / 2, 0)
             painter.drawImage(QtCore.QRectF(x, y, size, size), self.image)
         else:
-            painter.drawText(10, 20, 'Counting pixels...')
+            painter.drawText(10, 20, "Counting pixels...")
 
 
 class GamutDialog(QtWidgets.QDialog):
     def __init__(self, parent, item):
         super().__init__(parent)
         self.item = item
-        self.setWindowTitle('Color Gamut')
+        self.setWindowTitle("Color Gamut")
 
         # The input controls on the right
         controls_layout = QtWidgets.QVBoxLayout()
 
-        label = QtWidgets.QLabel('Threshold:', self)
+        label = QtWidgets.QLabel("Threshold:", self)
         controls_layout.addWidget(label)
         self.threshold_input = QtWidgets.QSlider(self)
         self.threshold_input.setRange(0, 500)
@@ -119,10 +119,12 @@ class GamutDialog(QtWidgets.QDialog):
         self.threshold_input.setTracking(False)
         self.threshold_input.valueChanged.connect(self.on_value_changed)
         controls_layout.addWidget(
-            self.threshold_input, alignment=Qt.AlignmentFlag.AlignHCenter)
+            self.threshold_input, alignment=Qt.AlignmentFlag.AlignHCenter
+        )
 
         buttons = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.StandardButton.Close)
+            QtWidgets.QDialogButtonBox.StandardButton.Close
+        )
         buttons.rejected.connect(self.reject)
 
         controls_layout.addWidget(buttons)

@@ -7,15 +7,15 @@ BeeRef — A Simple Reference Image Viewer
 
 `BeeRef <https://beeref.org>`_ lets you quickly arrange your reference images and view them while you create. Its minimal interface is designed not to get in the way of your creative process.
 
-|python-version| |github-ci-flake8| |github-ci-pytest| |codecov| |downloads-total| |downloads-latest|
+|python-version| |github-ci-lint| |github-ci-pytest| |codecov| |downloads-total| |downloads-latest|
 
 .. image:: https://github.com/rbreu/beeref/blob/main/images/screenshot.png
 
 .. |python-version| image:: https://github.com/rbreu/beeref/blob/main/images/python_version_badge.svg
    :target: https://www.python.org/
 
-.. |github-ci-flake8| image:: https://github.com/rbreu/beeref/actions/workflows/flake8.yml/badge.svg
-   :target: https://github.com/rbreu/beeref/actions/workflows/flake8.yml
+.. |github-ci-lint| image:: https://github.com/rbreu/beeref/actions/workflows/lint.yml/badge.svg
+   :target: https://github.com/rbreu/beeref/actions/workflows/lint.yml
 
 .. |github-ci-pytest| image:: https://github.com/rbreu/beeref/actions/workflows/pytest.yml/badge.svg
    :target: https://github.com/rbreu/beeref/actions/workflows/pytest.yml
@@ -48,9 +48,13 @@ Follow further releases via the `atom feed <https://github.com/rbreu/beeref/rele
 Development Version
 ~~~~~~~~~~~~~~~~~~~
 
-To get the current development version, you need to have a working Python 3 environment. Run the following command to install the development version::
+To get the current development version, you need Python 3.15 or newer. Run the following command to install the development version::
 
   pip install git+https://github.com/rbreu/beeref.git
+
+Or, with `uv <https://docs.astral.sh/uv/>`_::
+
+  uv tool install git+https://github.com/rbreu/beeref.git
 
 Then run ``beeref`` or ``beeref filename.bee``.
 

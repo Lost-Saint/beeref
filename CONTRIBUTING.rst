@@ -7,41 +7,40 @@ BeeRef is written in Python and PyQt6.
 Developing
 ----------
 
-Optional step: Use pyenv to create a virtual environment::
-
-  pyenv install -v 3.11
-  pyenv virtualenv 3.11 beeref
-
-Once the vitrual environment is set up, you can enter it with::
-
-  pyenv activate beeref
-
-
-Clone the repository and install beeref and its dependencies::
+BeeRef uses `uv <https://docs.astral.sh/uv/>`_ to manage Python,
+dependencies and the virtual environment. Install uv, then clone the
+repository and set up the environment::
 
   git clone https://github.com/rbreu/beeref.git
   cd beeref
-  pip install -e .
+  uv sync
 
-Install additional development requirements::
+This installs the Python version pinned in ``.python-version`` if
+needed, and installs BeeRef with all development dependencies into
+``.venv``. Run commands in that environment with ``uv run``::
 
-  pip install -r requirements/dev.txt
+  uv run beeref
 
 Run unittests with::
 
-  pytest --cov .
+  uv run pytest --cov
 
 This will also generate a coverage report:  ``htmlcov/index.html``.
 
-Run codechecks with::
+Format the code with black and run the linter with::
 
-  flake8 .
+  uv run black .
+  uv run ruff check
+
+Add or remove dependencies with ``uv add`` / ``uv remove`` (use
+``--dev`` or ``--group <name>`` for development dependencies) and commit
+the updated ``uv.lock`` along with ``pyproject.toml``.
 
 Beeref files are sqlite databases, so they can be inspected with any sqlite browser.
 
 For debugging options, run::
 
-  beeref --help
+  uv run beeref --help
 
 
 Building the app
@@ -49,7 +48,7 @@ Building the app
 
 To build the app, run::
 
-  pyinstaller BeeRef.spec
+  uv run pyinstaller BeeRef.spec
 
 You will find the generated executable in the folder ``dist``.
 
@@ -57,9 +56,10 @@ You will find the generated executable in the folder ``dist``.
 Website etc.
 ------------
 
-The Python version badge in the README is generated with pybadges::
+The Python version badge in the README is generated with pybadges, which
+only runs on older Python versions::
 
-  python -m pybadges --left-text=Python --right-text="3.9 | 3.10 | 3.11" > images/python_version_badge.svg
+  uvx --python 3.12 --from pybadges --with "setuptools<81" python -m pybadges --left-text=Python --right-text="3.15" > images/python_version_badge.svg
 
 The `website <https://rbreu.github.io/beeref/>`_ is hosted via Github pages from the gh-pages branch. You can run it locally if you have Ruby and bundler installed::
 

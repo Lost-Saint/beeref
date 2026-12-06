@@ -22,7 +22,6 @@ from PyQt6.QtCore import Qt
 from beeref.config import BeeSettings
 from beeref.main_controls import MainControlsMixin
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -65,8 +64,7 @@ class RecentFilesView(QtWidgets.QListView):
 
     def sizeHint(self):
         size = QtCore.QSize()
-        height = sum(
-            (self.sizeHintForRow(i) + 2) for i in range(len(self.files)))
+        height = sum((self.sizeHintForRow(i) + 2) for i in range(len(self.files)))
         width = max(self.sizeHintForColumn(i) for i in range(len(self.files)))
         size.setHeight(height)
         size.setWidth(width + 2)
@@ -74,8 +72,8 @@ class RecentFilesView(QtWidgets.QListView):
 
     def mouseMoveEvent(self, event):
         index = self.indexAt(
-            QtCore.QPoint(int(event.position().x()),
-                          int(event.position().y())))
+            QtCore.QPoint(int(event.position().x()), int(event.position().y()))
+        )
         if index.isValid():
             self.setCursor(Qt.CursorShape.PointingHandCursor)
         else:
@@ -100,8 +98,7 @@ class WelcomeOverlay(MainControlsMixin, QtWidgets.QWidget):
         self.files_widget = QtWidgets.QWidget(self)
         files_layout = QtWidgets.QVBoxLayout()
         files_layout.addStretch(50)
-        files_layout.addWidget(
-            QtWidgets.QLabel('<h3>Recent Files</h3>', self))
+        files_layout.addWidget(QtWidgets.QLabel("<h3>Recent Files</h3>", self))
         self.files_view = RecentFilesView(self, parent)
         files_layout.addWidget(self.files_view)
         files_layout.addStretch(50)
@@ -110,8 +107,9 @@ class WelcomeOverlay(MainControlsMixin, QtWidgets.QWidget):
 
         # Help text
         self.label = QtWidgets.QLabel(self.txt, self)
-        self.label.setAlignment(Qt.AlignmentFlag.AlignVCenter
-                                | Qt.AlignmentFlag.AlignCenter)
+        self.label.setAlignment(
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignCenter
+        )
         self.layout = QtWidgets.QHBoxLayout()
         self.layout.addStretch(50)
         self.layout.addWidget(self.label)
@@ -127,18 +125,16 @@ class WelcomeOverlay(MainControlsMixin, QtWidgets.QWidget):
         super().show()
 
     def disable_mouse_events(self):
-        self.files_view.setAttribute(
-            Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.label.setAttribute(
-            Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.files_view.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
 
     def enable_mouse_events(self):
         self.files_view.setAttribute(
-            Qt.WidgetAttribute.WA_TransparentForMouseEvents,
-            on=False)
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents, on=False
+        )
         self.label.setAttribute(
-            Qt.WidgetAttribute.WA_TransparentForMouseEvents,
-            on=False)
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents, on=False
+        )
 
     def mousePressEvent(self, event):
         if self.mousePressEventMainControls(event):

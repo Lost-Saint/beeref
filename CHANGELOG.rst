@@ -42,6 +42,7 @@ Changed
 
 * Arrange Horiszontal/Vertical now also sort by filename instead of
   the previous seemingly random behaviour
+* BeeRef now requires Python 3.15 and is built with Qt 6.12
 
 
 0.3.3 - 2024-05-05
