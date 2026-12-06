@@ -1,0 +1,97 @@
+# BeeRef
+
+BeeRef is a simple reference image viewer: a desktop app where artists drop images on an infinite canvas, arrange them, and save the board as a `.bee` file. It is a single-process Python app built on PyQt6, packaged with PyInstaller for macOS and Windows and as an AppImage for Linux.
+
+## What we never compromise on
+
+### 1. Simple
+
+BeeRef is a *simple* reference viewer. Most of its appeal is that it opens fast, stays out of the way, and has no learning curve. A feature that needs a manual, a new dependency, or a new subsystem is suspect until proven otherwise.
+
+### 2. Responsive with big boards
+
+Boards hold hundreds of large images. Work in the scene, view, and items code runs per item, per paint, or per mouse move, so a small cost multiplies fast. Watch `paint()`, `boundingRect()`, `shape()`, and anything in a mouse or wheel event handler. Keep heavy work (decoding, exif, saving) off the paint path.
+
+### 3. `.bee` files keep working
+
+A `.bee` file is an SQLite database a user may have built over years. Every file saved by an older BeeRef must open in the new one, and a file must never be silently damaged. Schema changes go through `USER_VERSION` and `MIGRATIONS` in `beeref/fileio/schema.py`; see [The three ways to hurt yourself](#the-three-ways-to-hurt-yourself).
+
+### 4. Cross-platform
+
+BeeRef ships on Linux, macOS, and Windows and supports Python 3.9–3.12 (`requires-python` in `pyproject.toml`). Paths, shortcuts (Ctrl vs Cmd), file dialogs, clipboard formats, and HiDPI behave differently on each. Write code that works on the oldest supported Python and all three platforms.
+
+## How to work here
+
+Ambitious ideas, simple systems, software that feels obvious. Do not preserve complexity just because it already exists, and do not add machinery because it looks architecturally impressive. Understand the real constraint, then find the smallest model that makes the correct behavior unsurprising.
+
+Measure twice, cut once, and yagni. Fight scope creep. Honor the developer's intent in a minimal, realistic way.
+
+Treat everything below as good defaults, not hard rules. The developer's preferences override anything here. If a rule fights the task in front of you, say so loudly and get a human sign-off before breaking it.
+
+## Terminology
+
+- **you** = the agent reading this file. **developer** = the person you're working for. **user** = someone running BeeRef.
+- **scene** (`BeeGraphicsScene`) holds the items; **view** (`BeeGraphicsView`) displays the scene and owns most user actions; **item** = anything on the canvas (pixmap, text, error placeholder); **bee file** = a saved board.
+
+## The three ways to hurt yourself
+
+1. **Killing by pattern.** Never `pkill -f beeref`, `pgrep | kill`, or kill a PID found by matching a name or path; the developer may have their own BeeRef open with unsaved work. Kill only a PID you captured when you started the process.
+2. **Writing to the real settings.** Running BeeRef normally reads and writes the developer's real settings, keyboard shortcuts, recent files, and logs. Launch it with `--settings-dir <scratch dir>` whenever you run the app yourself. Never delete or "clean up" the default settings directory. Never save over a bee file you did not create; copy it to a scratch location first.
+3. **Breaking old bee files.** Never edit `SCHEMA` in place for a shape change. Bump `USER_VERSION`, add the SQL under `MIGRATIONS[new_version]`, and test that a file at the previous version opens, migrates, and round-trips. New per-item fields go in the `data` JSON column (via `get_extra_save_data` / `create_from_data`) before reaching for a new column.
+
+## Hit every surface
+
+The most common defect here is a change that works on the path you tested and is missing everywhere else. Before calling work done, walk this list and say which entries applied:
+
+- **Actions.** A user-facing command is an `Action` in `beeref/actions/actions.py` with a callback on the view, an entry in `beeref/actions/menu_structure.py`, and a default shortcut if it deserves one. Shortcuts are user-rebindable via keyboard settings, so check for clashes.
+- **Undo.** Anything that changes the scene is a `QUndoCommand` in `beeref/commands.py` pushed onto the scene's undo stack, with an `undo()` that fully restores the previous state. Test redo → undo → redo.
+- **Selection.** Single item, multi-selection, and no selection. Check how the change behaves with crop mode, while dragging, and with text items and error items, not just pixmaps.
+- **Save / load.** If an item gains state, it must survive save → close → open, including in files from before the change.
+- **Export.** Scene export (PNG/SVG) and image export may need to reflect the change.
+- **Settings.** A new setting is a `FIELDS` entry in `beeref/config/settings.py` (with default and validation) plus a widget in `beeref/widgets/settings.py`, and must respect "Restore defaults".
+- **Docs.** Mouse or keyboard controls are listed in `beeref/documentation/controls.html`. User-visible changes get an entry under the unreleased version in `CHANGELOG.rst` (Added / Fixed / Changed, credit outside contributors by name).
+- **Platforms and Python versions.** See [Cross-platform](#4-cross-platform).
+
+## Running and verifying
+
+Setup, tests, linting, and building are in [CONTRIBUTING.rst](CONTRIBUTING.rst). Agent-specific notes:
+
+- Iterate on the tests you touched: `pytest tests/path/test_x.py -k <name>`. Run the full suite (`pytest`) before handing back if you changed shared code (scene, view, items, commands, fileio). Without a display, set `QT_QPA_PLATFORM=offscreen` or use `xvfb-run`, as CI does.
+- Run `flake8` on changed files before handing back. CI runs `flake8 .` and the test matrix on Python 3.9–3.12.
+- Tests use `pytest-qt` and the fixtures in `tests/conftest.py` (`main_window`, `view`, `item`, temp settings). Reuse them instead of building windows by hand, and patch dialogs rather than letting them block.
+- Proof of a fix is not automatically a permanent test. Add a test when it guards behavior someone could plausibly break again; extend the existing test module for that area rather than starting a new file.
+- For a user-visible change, run the app once (`python -m beeref --settings-dir <scratch dir>`) and walk the flow as a user would: load images, use the feature, undo it, save, reopen. Fix anything rough before handing back. Use `beeref --help` for debug logging options.
+
+## Pull requests
+
+- Never make a PR or push unless the developer explicitly asks.
+- Commit titles follow the repo's existing style: short, imperative, plain language (`Fix crash when dragging an image and toggling on crop mode`).
+- Body: the problem in a sentence or two, then how you fixed it, then how you verified it. UI changes need before/after screenshots; upload them to the PR, never commit them.
+- One request is one PR. Split only when asked.
+
+## Plans and work artifacts
+
+Do not commit implementation plans, research notes, scratch scripts, or test bee files you made while debugging. Keep temporary material outside the repo.
+
+## Where code lives
+
+- `beeref/__main__.py` - entry point and main window.
+- `beeref/view.py` - `BeeGraphicsView`: action callbacks, zoom/pan, file open/save orchestration.
+- `beeref/scene.py` - `BeeGraphicsScene`: items, selection, crop/edit modes, arranging.
+- `beeref/items.py` - item classes, registered by `TYPE` in `item_registry`.
+- `beeref/selection.py` - selection handles, multi-select, rubberband.
+- `beeref/commands.py` - undo/redo commands.
+- `beeref/actions/` - action definitions, menu layout, and the mixin that wires them into Qt.
+- `beeref/config/` - settings, keyboard/mouse controls, command line args.
+- `beeref/fileio/` - bee file SQLite I/O and migrations, image loading (exif orientation), export.
+- `beeref/widgets/` - dialogs, settings UI, controls editor, welcome overlay.
+- `tools/` - AppImage build scripts and Linux library lists. `BeeRef.spec` is the PyInstaller spec.
+
+## Taste
+
+- flake8 defaults: 79-column lines, no unused imports.
+- Python 3.9 syntax: no `match`, no `X | Y` in runtime-evaluated annotations, no 3.10+ stdlib APIs.
+- Load bundled files with `importlib.resources`, not paths built from `__file__` (it breaks in PyInstaller builds).
+- Log through `logger = logging.getLogger(__name__)`; user-facing errors go through a dialog or notification, not just the log.
+- Keep Qt objects owned and parented properly; a dangling `QGraphicsItem` or a signal connected to a deleted object is a crash on another platform.
+- Default to no comment. Write one only for a constraint, Qt quirk, or invariant the code can't show.
