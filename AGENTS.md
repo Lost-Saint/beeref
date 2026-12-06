@@ -49,7 +49,7 @@ The most common defect here is a change that works on the path you tested and is
 - **Save / load.** If an item gains state, it must survive save → close → open, including in files from before the change.
 - **Export.** Scene export (PNG/SVG) and image export may need to reflect the change.
 - **Settings.** A new setting is a `FIELDS` entry in `beeref/config/settings.py` (with default and validation) plus a widget in `beeref/widgets/settings.py`, and must respect "Restore defaults".
-- **Docs.** Mouse or keyboard controls are listed in `beeref/documentation/controls.html`. User-visible changes get an entry under the unreleased version in `CHANGELOG.rst` (Added / Fixed / Changed, credit outside contributors by name).
+- **Docs.** Mouse or keyboard controls are listed in `beeref/documentation/controls.html`. User-visible changes get an entry under the unreleased version in `CHANGELOG.md` (Added / Fixed / Changed, credit outside contributors by name).
 - **Platforms.** See [Cross-platform](#4-cross-platform).
 
 ## Running and verifying
@@ -63,7 +63,7 @@ The project is managed with [uv](https://docs.astral.sh/uv/). `pyproject.toml` d
 - Tests use `pytest-qt` and the fixtures in `tests/conftest.py` (`main_window`, `view`, `item`, temp settings). Reuse them instead of building windows by hand, and patch dialogs rather than letting them block.
 - Proof of a fix is not automatically a permanent test. Add a test when it guards behavior someone could plausibly break again; extend the existing test module for that area rather than starting a new file.
 - For a user-visible change, run the app once (`uv run python -m beeref --settings-dir <scratch dir>`) and walk the flow as a user would: load images, use the feature, undo it, save, reopen. Fix anything rough before handing back. Use `--help` for debug logging options.
-- App builds use `uv run pyinstaller BeeRef.spec`; the website and AppImage steps are in [CONTRIBUTING.rst](CONTRIBUTING.rst).
+- App builds use `uv run pyinstaller BeeRef.spec`; the website and AppImage steps are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Pull requests
 
