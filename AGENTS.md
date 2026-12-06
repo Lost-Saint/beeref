@@ -18,7 +18,7 @@ A `.bee` file is an SQLite database a user may have built over years. Every file
 
 ### 4. Cross-platform
 
-BeeRef ships on Linux, macOS, and Windows and supports Python 3.9–3.12 (`requires-python` in `pyproject.toml`). Paths, shortcuts (Ctrl vs Cmd), file dialogs, clipboard formats, and HiDPI behave differently on each. Write code that works on the oldest supported Python and all three platforms.
+BeeRef ships on Linux, macOS, and Windows and targets Python 3.15 (`requires-python` in `pyproject.toml`; `.python-version` pins the exact interpreter). Paths, shortcuts (Ctrl vs Cmd), file dialogs, clipboard formats, and HiDPI behave differently on each platform. Write code that works on all three.
 
 ## How to work here
 
@@ -50,17 +50,20 @@ The most common defect here is a change that works on the path you tested and is
 - **Export.** Scene export (PNG/SVG) and image export may need to reflect the change.
 - **Settings.** A new setting is a `FIELDS` entry in `beeref/config/settings.py` (with default and validation) plus a widget in `beeref/widgets/settings.py`, and must respect "Restore defaults".
 - **Docs.** Mouse or keyboard controls are listed in `beeref/documentation/controls.html`. User-visible changes get an entry under the unreleased version in `CHANGELOG.rst` (Added / Fixed / Changed, credit outside contributors by name).
-- **Platforms and Python versions.** See [Cross-platform](#4-cross-platform).
+- **Platforms.** See [Cross-platform](#4-cross-platform).
 
 ## Running and verifying
 
-Setup, tests, linting, and building are in [CONTRIBUTING.rst](CONTRIBUTING.rst). Agent-specific notes:
+The project is managed with [uv](https://docs.astral.sh/uv/). `pyproject.toml` declares dependencies (runtime in `[project]`, tooling in `[dependency-groups]`), `uv.lock` pins them, `.python-version` pins the interpreter.
 
-- Iterate on the tests you touched: `pytest tests/path/test_x.py -k <name>`. Run the full suite (`pytest`) before handing back if you changed shared code (scene, view, items, commands, fileio). Without a display, set `QT_QPA_PLATFORM=offscreen` or use `xvfb-run`, as CI does.
-- Run `flake8` on changed files before handing back. CI runs `flake8 .` and the test matrix on Python 3.9–3.12.
+- `uv sync` creates `.venv` with the `dev` group. Run every tool through `uv run` (`uv run pytest`, `uv run python -m beeref`). uv re-locks and re-syncs on each `uv run`, so the environment always matches the lockfile without activating anything or calling `pip`.
+- Change dependencies with `uv add <pkg>`, `uv add --dev <pkg>`, or `uv add --group <group> <pkg>`, and remove them with `uv remove`. Upgrade a single package with `uv lock --upgrade-package <pkg>` rather than re-resolving everything. `uv.lock` is uv-managed: change it only through uv, and commit it together with the `pyproject.toml` change. CI installs with `uv sync --locked`, which fails on a stale lockfile.
+- Black is the formatter and ruff is the linter. Before handing back, run `uv run black .` and `uv run ruff check` (add `--fix` for its safe autofixes). Use `ruff check` only, never `ruff format`: Ruff's docs warn against alternating its formatter with Black.
+- Iterate on the tests you touched: `uv run pytest tests/path/test_x.py -k <name>`. Run the full suite (`uv run pytest`) before handing back if you changed shared code (scene, view, items, commands, fileio). Without a display, set `QT_QPA_PLATFORM=offscreen` or use `xvfb-run`, as CI does.
 - Tests use `pytest-qt` and the fixtures in `tests/conftest.py` (`main_window`, `view`, `item`, temp settings). Reuse them instead of building windows by hand, and patch dialogs rather than letting them block.
 - Proof of a fix is not automatically a permanent test. Add a test when it guards behavior someone could plausibly break again; extend the existing test module for that area rather than starting a new file.
-- For a user-visible change, run the app once (`python -m beeref --settings-dir <scratch dir>`) and walk the flow as a user would: load images, use the feature, undo it, save, reopen. Fix anything rough before handing back. Use `beeref --help` for debug logging options.
+- For a user-visible change, run the app once (`uv run python -m beeref --settings-dir <scratch dir>`) and walk the flow as a user would: load images, use the feature, undo it, save, reopen. Fix anything rough before handing back. Use `--help` for debug logging options.
+- App builds use `uv run pyinstaller BeeRef.spec`; the website and AppImage steps are in [CONTRIBUTING.rst](CONTRIBUTING.rst).
 
 ## Pull requests
 
@@ -89,8 +92,25 @@ Do not commit implementation plans, research notes, scratch scripts, or test bee
 
 ## Taste
 
-- flake8 defaults: 79-column lines, no unused imports.
-- Python 3.9 syntax: no `match`, no `X | Y` in runtime-evaluated annotations, no 3.10+ stdlib APIs.
+### Modern Python
+
+The code targets Python 3.15 only, so write current Python:
+
+- Use `X | None`, built-in generics (`list[str]`, `dict[str, int]`), and `type Alias = ...` statements. Annotations are evaluated lazily (since 3.14), so `from __future__ import annotations` and quoted forward references are unnecessary.
+- Use `match` where it reads better than an `if`/`elif` chain on a value's shape. Use comprehension unpacking (`[*row for row in grid]`) instead of `itertools.chain`.
+- Startup speed is part of being [simple](#1-simple). Use `lazy import` for heavy modules that the first window doesn't need, such as export and image-metadata libraries.
+- Use `frozendict` for constant module-level mappings. Use the `sentinel` builtin for a "nothing passed" default when `None` is a meaningful value.
+
+### Type hints
+
+Type hints exist to tell the reader something. Write them where the type is non-obvious, and leave them off where the name, the default value, or the Qt method being overridden already says it.
+
+- Annotate public functions and methods whose parameter or return types aren't clear from context, especially anything that crosses modules: scene/view APIs, commands, fileio, settings.
+- Give a dict with known keys a shape using `TypedDict`. Examples are the settings `FIELDS` entries, the per-item `data` saved to bee files, and the `menu_structure` entries. Use `closed=True` (new in 3.15) when no other keys are allowed, and `NotRequired` / `ReadOnly` where they apply. A dict whose keys are data (filename → item) stays `dict[K, V]`.
+- For parameters, prefer abstract types from `collections.abc` (`Iterable`, `Sequence`, `Mapping`). For return values, prefer concrete types (`list`, `dict`). Use `object` when anything is accepted, and keep `Any` for what the type system can't express.
+
+### Everything else
+
 - Load bundled files with `importlib.resources`, not paths built from `__file__` (it breaks in PyInstaller builds).
 - Log through `logger = logging.getLogger(__name__)`; user-facing errors go through a dialog or notification, not just the log.
 - Keep Qt objects owned and parented properly; a dangling `QGraphicsItem` or a signal connected to a deleted object is a crash on another platform.
