@@ -65,6 +65,9 @@ addopts = ["--cov-report=html"]
 [tool.coverage.run]
 source = ["beeref"]
 
+[tool.ty.environment]
+python = "./.venv"
+
 [tool.ruff.lint]
 extend-select = [
     "E",    # pycodestyle
