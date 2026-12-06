@@ -19,6 +19,9 @@ jobs:
         with:
           python-version-file: '.python-version'
       - name: Build appimage
+        env:
+          # The runner has no FUSE to mount appimagetool's own AppImage
+          APPIMAGE_EXTRACT_AND_RUN: 1
         run: |
           python3 tools/build_appimage.py --version=${{ github.ref_name }} --jsonfile=tools/linux_libs.json
       - name: Upload artifact
